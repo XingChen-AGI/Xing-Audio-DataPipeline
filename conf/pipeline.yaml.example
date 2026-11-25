@@ -1,0 +1,405 @@
+# ============================================================================
+# 语音数据处理流水线 — 主配置模板
+#
+# 使用方法:
+#   cp conf/pipeline.yaml.example conf/pipeline.yaml
+#   # 编辑 conf/pipeline.yaml，填入你的环境路径
+#
+# 配置加载优先级: 环境变量(PIPELINE_*) > conf/pipeline.yaml > 代码默认值
+# 环境变量覆盖: 用双下划线分隔层级，如 PIPELINE_DATA_DIRS__RAW_DIR
+#
+# 注意: 请勿在版本库中提交包含真实凭据、内网地址或私有路径的配置。
+# ============================================================================
+
+# ============================================================================
+# 1. 基础设施
+# ============================================================================
+
+# 数据目录配置（用户按需修改）
+data_dirs:
+  # 原始音频根目录（与数据集相关，可被命令行 --raw_dir 覆盖）,建议在此统一配置。
+  raw_dir: /path/to/raw/audio/
+  # 所有产物（各 stage 输出）的根目录
+  # 各 stage 输出目录 = ${output_base}/${stage_name}/
+  # 各 stage 输出目录替换raw_dir获得完整路径，要求两者都是绝对路径中前缀路径。
+  output_base: /path/to/output/
+  # 任务列表 JSONL 路径（stage00 生成、Redis 导入、stat 统计共用）
+  # 留空则默认 {output_base}/{dataset}.jsonl，可被 CLI --audio_list_path 覆盖
+  audio_list_path: ""
+
+# 运行环境配置（用户按需修改）
+env:
+  # conda activate 脚本路径（通常为 <conda_install>/bin/activate）
+  conda_activate_script: /path/to/miniconda3/bin/activate
+
+# 各 stage 运行配置（conda 环境、并发参数）
+# use_gpu=true  时使用 workers_per_gpu（按 GPU 数自动启动进程）
+# use_gpu=false 时使用 num_processes + workers_per_process
+#
+# conda 环境一览:
+#   stages 中的 conda_env 为 worker（任务消费端）环境
+#   vLLM 服务端环境见 vllm_servers 中各服务的 conda_env 字段
+#   ┌──────────────────────┬──────────────────────┬────────────────────────────────┐
+#   │ Stage                │ worker conda_env     │ vLLM 服务 conda_env             │
+#   ├──────────────────────┼──────────────────────┼────────────────────────────────┤
+#   │ stage20_spkdiar      │ xing_audio_dp        │ vllm_v23                       │
+#   │ stage31_canary       │ xing_audio_dp        │ vllm_canary                    │
+#   │ stage31_whisper      │ xing_audio_dp        │ vllm_v23                       │
+#   │ stage31_qwen3asr     │ xing_audio_dp        │ vllm_v23                       │
+#   │ stage31_nvvasr       │ xing_audio_dp        │ vllm_v23                       │
+#   │ stage31_dialectasr   │ frdasr2s             │ (本地推理，无需 vLLM)            │
+#   │ stage31_frdasr       │ frdasr2s             │ (本地推理，无需 vLLM)            │
+#   └──────────────────────┴──────────────────────┴────────────────────────────────┘
+stages:
+  stage10_demucs:       { conda_env: xing_audio_dp,            use_gpu: true,  workers_per_gpu: 2 }
+  stage10_bytesep:      { conda_env: bytesep,           use_gpu: true,  workers_per_gpu: 2 }
+  stage11_resample_vad: { conda_env: xing_audio_dp,           use_gpu: false, num_processes: 4, workers_per_process: 2 }  # 可选，stage10 save_16k+save_vad 为 false 时才需要
+  stage20_spkdiar:      { conda_env: xing_audio_dp,           use_gpu: false, num_processes: 8, workers_per_process: 1 }
+  stage21_spkmap:       { conda_env: xing_audio_dp,           use_gpu: true,  workers_per_gpu: 1 }
+  stage22_concat:       { conda_env: xing_audio_dp,           use_gpu: false, num_processes: 1, workers_per_process: 1 }
+  stage30_lid:          { conda_env: frdasr2s,          use_gpu: true,  workers_per_gpu: 2 }
+  stage31_canary:       { conda_env: xing_audio_dp,           use_gpu: false, num_processes: 8, workers_per_process: 2 }
+  stage31_whisper:      { conda_env: xing_audio_dp,           use_gpu: false, num_processes: 8, workers_per_process: 2 }
+  stage31_qwen3asr:     { conda_env: xing_audio_dp,           use_gpu: false, num_processes: 8, workers_per_process: 2 }
+  stage31_nvvasr:  { conda_env: xing_audio_dp,           use_gpu: false, num_processes: 8, workers_per_process: 2 }
+  stage31_dialectasr:  { conda_env: frdasr2s,          use_gpu: true,  workers_per_gpu: 2 }
+  stage31_frdasr:       { conda_env: frdasr2s,          use_gpu: true,  workers_per_gpu: 10 }
+  stage40_squim:        { conda_env: xing_audio_dp,         use_gpu: true,  workers_per_gpu: 2 }
+  stage41_dnsmos:       { conda_env: xing_audio_dp,         use_gpu: true,  workers_per_gpu: 2 }
+  stage42_desnr:        { conda_env: xing_audio_dp,           use_gpu: false, num_processes: 4, workers_per_process: 2 }
+  stage43_energy:       { conda_env: xing_audio_dp,           use_gpu: false, num_processes: 4, workers_per_process: 2 }
+  stage44_dfnsnr:       { conda_env: xing_audio_dp,           use_gpu: false, num_processes: 4, workers_per_process: 2 }
+  stage50_textsim:      { conda_env: xing_audio_dp,         use_gpu: false, num_processes: 8, workers_per_process: 2 }
+  stage51_ctc:          { conda_env: xing_audio_dp,         use_gpu: true,  workers_per_gpu: 2 }
+  stage51_ctc_bfa:      { conda_env: bfa,               use_gpu: true,  workers_per_gpu: 2 }
+  stage52_punc:         { conda_env: xing_audio_dp,         use_gpu: false, num_processes: 4, workers_per_process: 3 }
+  stage60_merge:        { conda_env: xing_audio_dp,           use_gpu: false, num_processes: 4, workers_per_process: 2 }
+
+
+# Redis 任务队列配置
+redis:
+  connect_conf:
+    host: 127.0.0.1
+    port: 6379
+    decode_responses: true
+    socket_timeout: 8
+    socket_connect_timeout: 3
+    max_connections: 600
+  batch_pipe: 1000
+  block_timeout: 1
+
+# 任务运行参数
+task:
+  max_run_sec: 3600
+  max_thread: 16
+
+# 邮件异常告警（worker 异常时自动发送邮件通知，自己申请邮箱服务填入配置文件中）
+alert_mail:
+  enabled: false                # 设为 true 启用
+  smtp_host: smtp.example.com
+  smtp_port: 465                # 465 用 SSL，587 用 STARTTLS
+  smtp_user: alert@example.com
+  smtp_password: "your_password"
+  use_ssl: true                 # true=SSL(465)，false=STARTTLS(587)
+  from_addr: alert@example.com
+  to_addrs:                     # 收件人列表
+    - ops@example.com
+  subject_prefix: "[Pipeline告警]"
+
+# ============================================================================
+# 2. 管线控制
+# ============================================================================
+
+# 预训练模型根目录（用户自行下载，参考 scripts/download_pretrained_models.sh）
+pretrained_models:
+  dir: ./pretrained_models
+
+# 运行参数（run_task_manager.sh 和 run_pipeline.sh 共享，CLI 参数可覆盖）
+# 管线中使用哪几个 asr 模型，具体使用哪个模型由语种决定
+run:
+  asr_engines: canary,whisper,frdasr,dialectasr,qwen3asr,nvvasr
+
+
+
+# --- 后端选择（二选一，按 stage 顺序）---
+
+# stage10: 人声分离后端
+# demucs:  HTDemucs 模型，MIT 许可证（非商用），分离效果略优，4-stem 分离
+# bytesep: ByteDance ResUNet143_Subbandtime，Apache 2.0 + CC BY 4.0（可商用），2-stem 分离
+source_separation:
+  backend: demucs  # 可选: demucs | bytesep
+
+# stage21: 说话人 embedding 模型后端
+# voxblink2: WeSpeaker SimAM-ResNet100 (VoxBlink2 预训练), 精度高但许可证受限
+# campplus:  WeSpeaker CAM++ (VoxCeleb 训练), Apache 2.0 + CC BY 4.0, 可免费商用
+speaker_embedding:
+  backend: voxblink2  # 可选: voxblink2 | campplus
+
+# stage51: 强制对齐后端
+# mms_fa: torchaudio MMS FA (Wav2Vec2 CTC), CC-BY-NC (非商用)
+# bfa:    Bournemouth Forced Aligner (CUPE + Viterbi), GPLv3 (可商用, 有 copyleft)
+forced_alignment:
+  backend: mms_fa  # 可选: mms_fa | bfa
+
+# ============================================================================
+# 3. Stage 参数（按 stage 顺序）
+# ============================================================================
+
+# --- stage10: 人声分离 ---
+
+demucs:
+  model_path: ./pretrained_models/htdemucs/955717e8-8726e21a.th
+  batch_size: 50
+  output_sr: 24000  # 输出人声 WAV 采样率，Demucs 模型输出 44100Hz 会重采样到此值
+  save_16k: false    # 是否在 stage10 中生成 16kHz 重采样 WAV（为 true 时跳过 stage11_resample_vad）
+  save_vad: false   # 是否在 stage10 中计算并保存 VAD 帧概率（save_16k 为 false 时自动跳过）
+
+bytesep:
+  model_path: ./pretrained_models/bytesep/resunet143_subbtandtime_vocals_8.7dB_500k_steps_v2.pth
+  model_type: ResUNet143_Subbandtime  # 可选: ResUNet143_Subbandtime | ResUNet143 | MobileNet_Subbandtime
+  output_sr: 24000  # 输出人声 WAV 采样率，ByteSep 模型输出 44100Hz 会重采样到此值
+  save_16k: true    # 是否在 stage10 中生成 16kHz 重采样 WAV（为 true 时跳过 stage11_resample_vad）
+  save_vad: true    # 是否在 stage10 中计算并保存 VAD 帧概率（save_16k 为 false 时自动跳过）
+
+# --- stage20: 说话人切分 (MOSS) ---
+
+moss_transcribe_diarize:
+  max_segment_sec: 2400.0
+  min_segment_sec: 1800.0
+  interval_refresh_sec: 3600
+  model_name: MOSS-Transcribe-Diarize
+  temperature: 0
+  max_new_tokens: 65536
+  prompt: 请将音频转写为文本，每一段需以起始时间戳和说话人编号（[S01]、[S02]、[S03]…）开头，正文为对应的语音内容，并在段末标注结束时间戳，以清晰标明该段语音范围。同时标注副语言事件，如笑声[LAU]、叹息[SIG]、哭泣[CRY]、咳嗽[COU]、掌声[APL]、音乐[MUS]、噪声[NS]等，用方括号标注在对应时间戳位置。
+  vad_sample_rate: 16000  # Silero VAD 模型采样率
+  silence_gap_sec_list: [5.0, 4.0, 3.0, 2.0, 1.0, 0.4, 0.3, 0.2, 0.15]  # VAD 分段静音阈值列表（秒）
+  silence_threshold: 0.5  # VAD 帧级语音概率阈值
+
+# --- stage21: 说话人标签映射 ---
+
+speaker_map:
+  # 公共参数（各 backend 共享）
+  sample_rate: 16000             # ONNX 模型要求的输入音频采样率
+  max_embed_duration_sec: 300.025  # embedding 模型最大输入时长（秒）
+  min_embed_duration_sec: 15     # 提取 embedding 的最短音频时长（秒）
+  inter_op_threads: 2            # ONNX Runtime 跨操作并行线程数
+  intra_op_threads: 1            # ONNX Runtime 操作内并行线程数
+  embed_batch_size: 1            # speaker embedding 推理批大小
+  min_spk_duration_sec: 0.5      # 说话人片段最小有效时长（秒）
+  # 各 backend 特有参数（由 speaker_embedding.backend 选择）
+  voxblink2:
+    model_path: ./pretrained_models/voxblink2_samresnet100_ft/voxblink2_samresnet100_ft.onnx
+    thresh_inner: 0.95           # chunk 内说话人合并相似度阈值
+    thresh_inter: 0.6            # chunk 间说话人合并相似度阈值
+  campplus:
+    model_path: ./pretrained_models/campplus/voxceleb_CAM++.onnx
+    thresh_inner: 0.90           # chunk 内说话人合并相似度阈值（CAM++ 精度略低，阈值适当下调）
+    thresh_inter: 0.55           # chunk 间说话人合并相似度阈值（同上）
+
+# --- stage22: 拼接与首尾调整 ---
+
+segment_concat:
+  vad_sample_rate: 16000  # VAD 模型采样率
+  device: cpu             # 推理设备
+  min_silence_sec: 0.1    # VAD 静音切分的最小静音时长（秒）
+  silence_threshold: 0.5  # VAD 帧级语音概率阈值
+  merge_p_threshold: 0.30  # gap 合并的分位阈值
+  merge_hard_high_sec: 0.6  # gap 合并的阈值上限（秒）
+  merge_hard_low_sec: 0.1   # gap 合并的阈值下限（秒）
+  gap_threshold: 2        # 间隙合并阈值（秒）
+  sample_min_sec: 1.0     # 分箱采样的片段长度下限（秒）
+  sample_max_sec: 28.0    # 分箱采样的片段长度上限（秒）
+  dc_offset_threshold: 0.01  # DC 偏移判断阈值
+  adj_frame_ms: 10.0          # 静音端点修正的 RMS 帧长（ms）
+  adj_threshold_min_dbfs: -60.0  # 静音阈值下限（dBFS）
+  adj_threshold_max_dbfs: -40.0  # 静音阈值上限（dBFS）
+  adj_rms_percentile_min: 50.0   # RMS 分位下限
+  adj_rms_percentile_max: 95.0   # RMS 分位上限
+  adj_min_silence_ms: 50.0   # 首尾最小静音时长（ms）
+  adj_max_silence_ms: 150.0  # 首尾最大静音时长（ms）
+  adj_search_range_ms: 1000.0  # 向外探索时长（ms）
+  adj_threshold_ratio: 0.10  # 静音阈值缩比
+
+# VAD 模型配置（stage22 及其他 stage 共用）
+vad:
+  model_path: null  # null 使用 silero-vad pip 包内置模型；指定路径则从本地 ONNX 文件加载
+  hop_size: 0.032   # VAD 帧跳步时长（秒），Silero VAD 模型固有参数
+  frame_sec: 0.032  # VAD 帧时长（秒），Silero VAD 模型固有参数（512 samples / 16kHz）
+
+# segment 内部静音段检测（在 stage22_concat 中执行，检测结果写入 silence_list 字段）
+silence_detection:
+  speech_threshold: 0.5  # VAD 语音/静音判定阈值
+  min_silence_frames: 3  # 最小连续静音帧数
+
+# --- segment 过滤策略（stage30 LID / stage31 ASR 共享）---
+# 所有使用 segment 过滤的引擎继承此默认值。
+# 单个引擎需差异化时，在自身块下添加 segment_filter 子块整组覆盖；
+# 部分 override（只写 1-2 个字段）会在启动时 fail-fast 报错。
+segment_filter:
+  min_seg_duration: 0.49  # 最小 segment 时长（秒），短于此值跳过
+  max_seg_duration: 60.0  # 最大 segment 时长（秒），超过此值跳过
+  single_speaker_only: true  # 仅处理单说话人 segment
+
+# --- stage30: 语种识别 ---
+
+fireredlid:
+  model_path: FireRedLID
+  use_gpu: true
+  use_half: false
+  batch_size: 32
+  sample_rate: 16000
+
+# --- stage31: ASR 引擎 ---
+# 启用哪些引擎由顶部 run.asr_engines 控制（逗号分隔，CLI --asr_engines 可覆盖）
+# batch transformers 引擎: fireredasraed, dialectasr（本地推理，无需 vLLM 服务）
+# vLLM client 引擎:       qwen3asr, nvvasr, whisper, canary（需先启动 vLLM 服务）
+# vLLM 服务配置见下方 vllm_servers 块
+
+fireredasraed:
+  model_path: FireRedASR2-AED
+  batch_size: 32
+  use_half: 1
+  beam_size: 1
+  nbest: 1
+  decode_max_len: 0
+  softmax_smoothing: 1.0
+  aed_length_penalty: 0.0
+  eos_penalty: 1.0
+  return_timestamp: 1
+  sample_rate: 16000
+  use_gpu: true  # 是否使用 GPU 推理
+
+# Xing-Audio-DialectASR：端到端多方言 ASR（含方言识别/标点/时间戳），第三方维护。
+# 代码位于项目根目录 Xing-Audio-DialectASR/（随仓库提供）；模型权重不随仓库分发，
+# 请从 ModelScope (XingChen-AGI/Xing-Audio-DialectASR) 或 HuggingFace (XingChen-AGI)
+# 获取后放到 Xing-Audio-DialectASR/model/xing_audio_dialectasr/。
+# 其 train.yaml 以 ./model/... 引用 cmvn / 词表，故 config_path/model_path 相对该目录解析。
+dialectasr:
+  model_code_dir: Xing-Audio-DialectASR
+  model_path: model/xing_audio_dialectasr/xing_audio_dialectasr.pt
+  config_path: model/xing_audio_dialectasr/train.yaml
+  batch_size: 16
+  sample_rate: 16000
+  allow_tf32: true  # torch.backends.cuda.matmul.allow_tf32
+  cudnn_allow_tf32: true  # torch.backends.cudnn.allow_tf32
+  cudnn_benchmark: true  # torch.backends.cudnn.benchmark
+
+qwen3asr:
+  model_name: Qwen/Qwen3-ASR-1.7B
+  sample_rate: 16000  # 目标采样率
+  max_workers: 16     # 线程池并发数
+  timeout: 600        # HTTP 请求超时（秒）
+  temperature: 0.0    # 推理温度
+  pool_connections: 16  # HTTPAdapter 连接池大小
+  pool_maxsize: 16    # HTTPAdapter 最大连接数
+  max_retries: 3      # HTTP 最大重试次数
+
+nvvasr:
+  model_name: nvv-asr  # 对应 vLLM --served-model-name
+  sample_rate: 16000  # 目标采样率
+  max_workers: 16     # 线程池并发数
+  timeout: 600        # HTTP 请求超时（秒）
+  temperature: 0.0    # 推理温度
+  pool_connections: 16  # HTTPAdapter 连接池大小
+  pool_maxsize: 16    # HTTPAdapter 最大连接数
+  max_retries: 3      # HTTP 最大重试次数
+
+whisper:
+  model_name: openai/whisper-large-v3
+  sample_rate: 16000  # 目标采样率
+  max_workers: 16     # 线程池并发数
+  timeout: 600        # HTTP 超时（秒）
+  api_key: "EMPTY"    # OpenAI API key 占位符
+
+canary:
+  model_name: nvidia/canary-qwen-2.5b
+  sample_rate: 16000  # 目标采样率
+  max_workers: 8      # 线程池并发数
+
+# vLLM 服务配置（启动脚本: scripts/vllm_servers/start_*.sh）
+# 每个服务可用以下两种方式指定模型路径:
+#   model_subdir: 相对于 pretrained_models.dir 的子目录
+#   model_path:   绝对路径（优先于 model_subdir）
+vllm_servers:
+  common:
+    host: "0.0.0.0"
+    health_timeout: 600
+    health_interval: 5
+  # MOSS-Transcribe-Diarize (stage20 前启动, tensor-parallel 模式)
+  moss:
+    conda_env: vllm_v23
+    model_subdir: MOSS-Transcribe-Diarize
+    served_model_name: MOSS-Transcribe-Diarize
+    port: 60829
+    max_model_len: 131072
+    max_num_seqs: 1024
+    gpu_memory_utilization: 0.85
+  # Qwen3-ASR (stage31 前启动, data-parallel 模式)
+  qwen3asr:
+    conda_env: vllm_v23
+    model_subdir: Qwen3-ASR-1.7B
+    served_model_name: Qwen/Qwen3-ASR-1.7B
+    port: 59736
+    max_model_len: 4096
+    max_num_seqs: 2048
+    gpu_memory_utilization: 0.7
+  # NVV-ASR (stage31 前启动, data-parallel 模式),模型路径与Xing-Audio-NVVASR保持一致
+  nvvasr:
+    conda_env: vllm_v23
+    model_path: ./pretrained_models/Xing-Audio-NVVASR
+    served_model_name: nvv-asr
+    port: 59737
+    max_model_len: 4096
+    max_num_seqs: 2048
+    gpu_memory_utilization: 0.7
+  # Whisper-Large-v3 (stage31 前启动, data-parallel 模式)
+  whisper:
+    conda_env: vllm_v23
+    model_subdir: whisper_large_v3
+    served_model_name: openai/whisper-large-v3
+    port: 59637
+    max_model_len: 448
+    max_num_seqs: 2048
+    gpu_memory_utilization: 0.9
+  # Canary-Qwen-2.5B (stage31 前启动, 单卡多实例模式)
+  canary:
+    conda_env: vllm_canary
+    model_subdir: canary_qwen_25b
+    served_model_name: nvidia/canary-qwen-2.5b
+    port: 60829
+    max_model_len: 2048
+    max_num_seqs: 512
+    gpu_memory_utilization: 0.5
+
+# --- stage40~44: 质量评估 ---
+
+squim:
+  sample_rate: 16000
+  model_dir: ./pretrained_models/squim
+  min_seg_duration: 0.5  # 最小 segment 时长（秒），低于此值跳过评估
+
+dnsmos:
+  sample_rate: 16000
+  model_path: ./pretrained_models/dnsmos/sig_bak_ovr.onnx
+
+fullband_energy:
+  sample_rate: 24000  # fullband 能量检测固定采样率
+
+deepfilternet:
+  df_init_dir: ""  # 已废弃，留空
+  model_path: ./pretrained_models/deepfilternet/enc.onnx
+  inter_op_threads: 1  # ONNX Runtime 跨操作并行线程数
+  intra_op_threads: 1  # ONNX Runtime 操作内并行线程数
+  min_seg_duration: 0.49  # 最小 segment 时长（秒），低于此值跳过推理
+
+# --- stage51: 强制对齐 ---
+
+mms_fa:
+  model_dir: ./pretrained_models/mms_fa
+  use_g2pw: false
+  batch_size: 8
+
+bfa:
+  preset: en-us  # BFA 语言预设代码 (82种语言: en-us, zh, ja, ko, fr, de, ...)
+  duration_max: 30  # BFA 最大段长度（秒），短视频可设 10 加速
+  batch_size: 8  # 兼容接口参数（BFA 内部逐句处理）

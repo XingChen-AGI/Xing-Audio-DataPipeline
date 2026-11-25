@@ -1,0 +1,23 @@
+# ============================================================================
+# Doris 数据入库配置 — 模板
+#
+# 使用方法:
+#   cp conf/sink_db/doris.yaml.example conf/sink_db/doris.yaml
+#   # 编辑 conf/sink_db/doris.yaml，填入你的 Doris 集群信息
+#
+# 建表: sink_db/doris/schema.sql
+# 安装: docs/doris_install_guide.md
+#
+# 加载优先级: 命令行参数 > 环境变量(DORIS_SINK_*) > 本文件 > 代码默认值
+# ============================================================================
+
+fe_host: 127.0.0.1           # Doris FE 节点 IP
+fe_http_port: 8030             # FE HTTP 端口（Web UI & REST API）
+be_http_port: 8040             # BE HTTP 端口（Stream Load 通过此端口）
+user: root                     # 用户名
+password: ""                   # 密码（默认空）
+database: speech_data          # 目标数据库
+table: audio_segments          # 目标表
+batch_size: 5000               # 每批导入的 segment 行数
+max_filter_ratio: "0.01"       # 最大过滤比例（格式错误行的容忍度）
+max_workers: 4                 # 并发导入文件数（ThreadPoolExecutor）

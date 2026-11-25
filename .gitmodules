@@ -1,0 +1,8 @@
+[submodule "third_party/Canary-Qwen-2.5b-vllm"]
+	path = third_party/Canary-Qwen-2.5b-vllm
+	url = https://github.com/wuxuedaifu/Canary-Qwen-2.5b-vllm.git
+	branch = main
+[submodule "third_party/FireRedASR2S"]
+	path = third_party/FireRedASR2S
+	url = https://github.com/FireRedTeam/FireRedASR2S.git
+	branch = main

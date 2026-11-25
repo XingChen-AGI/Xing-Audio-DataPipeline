@@ -1,0 +1,133 @@
+[tool.setuptools.dynamic]
+version = {attr = "pipelines.__version__"}
+
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.backends._legacy:_Backend"
+
+[project]
+name = "Xing-Audio-DataPipeline"
+dynamic = ["version"]
+description = "Speech data processing pipeline: VAD, speaker diarization, ASR, quality assessment, text alignment."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { file = "LICENSE" }
+authors = [
+    { name = "Star Factory" },
+]
+keywords = ["speech", "asr", "vad", "speaker-diarization", "data-pipeline"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Multimedia :: Sound/Audio :: Speech",
+]
+
+# ==================== Ruff (lint + format) ====================
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+extend-exclude = [
+    "third_party",
+    "pipelines/models/silero-vad",
+]
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # pyflakes
+    "I",    # isort
+    "UP",   # pyupgrade
+    "B",    # flake8-bugbear
+    "C4",   # flake8-comprehensions
+    "SIM",  # flake8-simplify
+]
+ignore = [
+    "E501",  # line-too-long (由 ruff format 自动处理)
+    "E203",  # whitespace before ':' (切片语法兼容)
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["pipelines"]
+
+[tool.ruff.lint.per-file-ignores]
+"__init__.py" = ["F401"]  # __init__.py 允许未使用的导入 (re-export)
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+skip-magic-trailing-comma = false
+
+# ==================== Mypy (类型检查) ====================
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+no_implicit_optional = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+show_error_codes = true
+exclude = [
+    "third_party/",
+    "pipelines/models/silero-vad/",
+]
+
+# 第三方库缺少存根文件，忽略导入错误
+[[tool.mypy.overrides]]
+module = [
+    "torch.*",
+    "torchaudio.*",
+    "vllm.*",
+    "redis.*",
+    "librosa.*",
+    "soundfile.*",
+    "scipy.*",
+    "sklearn.*",
+    "yaml.*",
+    "pyannote.*",
+    "wetext.*",
+    "g2p_mix.*",
+    "regex.*",
+    "ftfy.*",
+    "cn2an.*",
+    "zhconv.*",
+    "rapidfuzz.*",
+    "matplotlib.*",
+    "onnxruntime.*",
+    "deepspeed.*",
+    "lightning.*",
+    "peft.*",
+    "accelerate.*",
+    "datasets.*",
+    "triton.*",
+    "flashinfer.*",
+]
+ignore_missing_imports = true
+
+# ==================== Pytest (预留) ====================
+
+[project.optional-dependencies]
+test = [
+    "pytest>=8.0",
+    "fakeredis>=2.20",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = "-v --tb=short"
+markers = [
+    "integration: 端到端冒烟测试（合成音频驱动，默认 pytest tests 不收集，需显式 pytest -m integration）",
+]

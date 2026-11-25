@@ -1,0 +1,58 @@
+# === 配置文件（保护含敏感信息的真实配置，仅跟踪 .example 模板）===
+# 真实配置包含环境特定路径和凭据，不应入库
+# 用户应从 .example 文件复制并修改
+conf/pipeline.yaml
+conf/sink_db/doris.yaml
+# 显式允许 .example 模板入库
+!conf/pipeline.yaml.example
+!conf/sink_db/doris.yaml.example
+
+# === 运行时日志 ===
+# 统一日志目录 (logs/pipeline/, logs/vllm_servers/, logs/<step>/)
+logs/**
+!logs/.gitkeep
+!logs/pipeline/.gitkeep
+!logs/vllm_servers/.gitkeep
+
+# 兼容: 排除已废弃的散落日志目录
+scripts/vllm_servers/logs/
+third_party/moss_transcribe_diarize/logs/
+third_party/qwen3_asr/logs/
+third_party/whisper-large-v3/logs/
+third_party/Canary-Qwen-2.5b-vllm/logs/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+*.egg
+build/
+dist/
+
+# 环境与临时文件
+*.pid
+*.tmp
+*.swp
+*.swo
+.DS_Store
+
+# 数据产物 (按需追加具体路径)
+*.fail
+
+# 预训练模型 (体积大，不入库)
+pretrained_models/
+
+# 第三方 vendor 模型权重（不随仓库分发）
+Xing-Audio-DialectASR/model/
+/checkpoint-*/
+Xing-Audio-NVVASR/checkpoint-*/
+
+# NVV-ASR 运行时输出与缓存
+/output/
+
+# 本地工具状态 (StarFactory 等)
+.starFactory/
