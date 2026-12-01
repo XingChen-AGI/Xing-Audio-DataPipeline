@@ -161,7 +161,7 @@ Our model surpasses the challenge-fine-tuned Qwen-Omni3.5 by 39.09 percentage po
 
 ### Dataset
 
-The accompanying open dataset [Xing-Audio-Data-Dialect](https://github.com/XingChen-AGI/Xing-Audio-Data-Dialect) provides dialect corpus annotations and open-source documentation for research on multi-dialect ASR and dialect identification.
+The accompanying open dataset [Xing-Audio-Data-Dialect](https://huggingface.co/datasets/XingChen-AGI/XING-Audio-Data-Dialect) provides dialect corpus annotations and open-source documentation for research on multi-dialect ASR and dialect identification.
 
 ### Acknowledgements
 
