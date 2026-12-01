@@ -22,7 +22,7 @@ An End-to-End Multi-Dialect ASR Solution with Dialect Identification, Punctuatio
 [[Code]](https://github.com/XingChen-AGI/Xing-Audio-DataPipeline)
 [[ModelScope]](https://modelscope.cn/models/XingChen-AGI/Xing-Audio-DialectASR)
 [[HuggingFace]](https://huggingface.co/XingChen-AGI/Xing-Audio-DialectASR)
-[[Data]](https://github.com/XingChen-AGI/Xing-Audio-Data-Dialect)
+[[Data]](https://huggingface.co/datasets/XingChen-AGI/XING-Audio-Data-Dialect)
 
 [中文版](README_ZH.md)
 
