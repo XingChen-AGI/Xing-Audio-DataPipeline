@@ -161,7 +161,7 @@ KeSpeech 上与未微调基座基本持平（3.70 vs 3.62），表明多方言�
 
 ### 数据集
 
-配套开放数据集 [Xing-Audio-Data-Dialect](https://github.com/XingChen-AGI/Xing-Audio-Data-Dialect) 提供本方言语料标注与开源说明，可用于多方言语音识别与方言种类识别研究。
+配套开放数据集 [Xing-Audio-Data-Dialect](https://huggingface.co/datasets/XingChen-AGI/XING-Audio-Data-Dialect) 提供本方言语料标注与开源说明，可用于多方言语音识别与方言种类识别研究。
 
 ### 致谢
 
