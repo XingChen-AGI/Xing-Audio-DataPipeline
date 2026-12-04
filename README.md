@@ -5,7 +5,7 @@
 [![Redis](https://img.shields.io/badge/Redis-Required-red.svg)](https://redis.io/)
 
 A distributed processing pipeline for **large-scale multi-speaker speech corpora**.
-It ingests raw long-form audio (podcasts, interviews, video snippets, dialect recordings, etc.) and outputs speaker-separated speech segments with timestamps, multi-dimensional quality annotations, ready for model training. It also supports ingestion into Apache Doris.
+It consumes raw long-form audio assets such as podcasts, interviews, video clips, and dialect recordings, producing timestamped speaker-diarized speech segments together with multi-dimensional quality annotations for model training. It also supports sinking the resulting outputs to Apache Doris.
 
 **English** | [简体中文](README_zh.md)
 
