@@ -1,40 +1,41 @@
-# 模型清单
+# Model Inventory
 
-> 流水线用到的全部预训练权重、下载方式与许可证矩阵。
+**English** | [简体中文](models_zh.md)
 
-[文档索引](README.md) · [项目主页](../README.md) · [配置参考](configuration.md) · [各阶段说明](stages.md)
+> Pretrained weights used across the pipeline, download methods, and the license matrix.
 
----
-
-## 目录
-
-- [下载方式](#下载方式)
-- [可一键下载模型](#可一键下载模型)
-- [不随仓库分发的模型](#不随仓库分发的模型)
-- [BFA 强制对齐说明](#bfa-强制对齐说明)
-- [vLLM 服务模型映射](#vllm-服务模型映射)
-- [许可证总览](#许可证总览)
+[Documentation Hub](README.md) · [Project Home](../README.md) · [Configuration Reference](configuration.md) · [Stage Reference](stages.md)
 
 ---
 
-## 下载方式
+## Contents
 
-模型权重**不随仓库分发**。默认下载目录为 `conf/pipeline.yaml:pretrained_models.dir`（示例为 `./pretrained_models`，相对仓库根）。
+- [Download Methods](#download-methods)
+- [One-Command Model Downloads](#one-command-model-downloads)
+- [Models Not Distributed via Git](#models-not-distributed-via-git)
+- [BFA Forced Alignment Notes](#bfa-forced-alignment-notes)
+- [vLLM Service Model Mapping](#vllm-service-model-mapping)
+
+---
+
+## Download Methods
+
+Model weights are **not distributed with the repository**. The default download directory is `conf/pipeline.yaml:pretrained_models.dir` (`./pretrained_models` in the example, relative to the repository root).
 
 ```bash
-# 下载全部
+# Download everything
 bash scripts/download_pretrained_models.sh
 
-# 下载指定模型（可一次传多个；已存在的目录 / 文件会自动跳过）
+# Download selected models (multiple names accepted; existing directories / files are skipped automatically)
 bash scripts/download_pretrained_models.sh htdemucs voxblink2_samresnet100_ft
 ```
 
 > [!WARNING]
-> 不带参数执行会下载**全部**模型，其中包含 `htdemucs`（权重非商用）、`voxblink2_samresnet100_ft`（不可商用）、`mms_fa`（CC-BY-NC）等受限权重。下载前请确认各模型自身许可。`third_party/` 下的上游仓库许可见其各自 LICENSE 文件；本页矩阵仅供参考，最终以官方模型卡 / LICENSE 为准。
+> Running the script without arguments downloads **all** models, including restricted weights such as `htdemucs` (weights restricted to non-commercial use), `voxblink2_samresnet100_ft` (not permitted for commercial use), and `mms_fa` (CC-BY-NC). Verify the license of each model before downloading. Licenses for upstream repositories under `third_party/` are defined in their own LICENSE files; the matrix on this page is provided for reference only, and the official model cards / LICENSE files always take precedence.
 
-## 可一键下载模型
+## One-Command Model Downloads
 
-| 模型名 | 来源 | 下载后路径 | 用途 stage |
+| Model | Source | Path After Download | Stage |
 |---|---|---|---|
 | `FireRedASR2-AED` | HF: `FireRedTeam/FireRedASR2-AED` | `pretrained_models/FireRedASR2-AED/` | stage31_asr (frdasr) |
 | `FireRedLID` | HF: `FireRedTeam/FireRedLID` | `pretrained_models/FireRedLID/` | stage30_lid |
@@ -42,6 +43,8 @@ bash scripts/download_pretrained_models.sh htdemucs voxblink2_samresnet100_ft
 | `canary_qwen_25b` | HF: `nvidia/canary-qwen-2.5b` | `pretrained_models/canary_qwen_25b/` | stage31_asr (canary) |
 | `Qwen3-ASR-1.7B` | HF: `Qwen/Qwen3-ASR-1.7B` | `pretrained_models/Qwen3-ASR-1.7B/` | stage31_asr (qwen3asr) |
 | `MOSS-Transcribe-Diarize` | HF: `OpenMOSS-Team/MOSS-Transcribe-Diarize` | `pretrained_models/MOSS-Transcribe-Diarize/` | stage20_spkdiar |
+| `Xing-Audio-NVVASR` | HF: `XingChen-AGI/Xing-Audio-NVVASR` | `pretrained_models/Xing-Audio-NVVASR/` | stage31_asr (nvvasr) |
+| `Xing-Audio-DialectASR` | HF: `XingChen-AGI/Xing-Audio-DialectASR` (weights taken from the repository subdirectory `model/xing_audio_dialectasr/`; code ships with the repository) | `Xing-Audio-DialectASR/model/xing_audio_dialectasr/` | stage31_asr (dialectasr) |
 | `htdemucs` | `dl.fbaipublicfiles.com/demucs/hybrid_transformer/955717e8-8726e21a.th` | `pretrained_models/htdemucs/955717e8-8726e21a.th` | stage10_demucs |
 | `bytesep` | `zenodo.org/records/5804160/.../resunet143_subbtandtime_vocals_8.7dB_500k_steps_v2.pth` | `pretrained_models/bytesep/resunet143_subbtandtime_vocals_8.7dB_500k_steps_v2.pth` | stage10_bytesep |
 | `campplus` | HF: `Wespeaker/wespeaker-voxceleb-campplus` | `pretrained_models/campplus/voxceleb_CAM++.onnx` | stage21_spkmap (campplus) |
@@ -52,53 +55,53 @@ bash scripts/download_pretrained_models.sh htdemucs voxblink2_samresnet100_ft
 | `mms_fa/checkpoints` | `dl.fbaipublicfiles.com/mms/torchaudio/ctc_alignment_mling_uroman/model.pt` | `pretrained_models/mms_fa/checkpoints/model.pt` | stage51_ctc (mms_fa) |
 
 > [!TIP]
-> 模型名即脚本参数。例如只想跑 `bytesep` 后端，可执行 `bash scripts/download_pretrained_models.sh bytesep`，无需下载 Demucs 权重。
+> Model names double as script arguments. For example, to run only the `bytesep` backend, execute `bash scripts/download_pretrained_models.sh bytesep` — no need to download the Demucs weights.
 
-## 不随仓库分发的模型
+## Models Not Distributed via Git
 
-下列模型权重**不随本仓库分发**，也不在下载脚本中。请自行获取后放到对应路径，并在 `conf/pipeline.yaml` 中填写路径。
+The following weights are too large to be distributed via the git repository (already excluded in `.gitignore`) but are **available through one-command download**:
 
-| 模型 | 用途 stage | 配置键 | 默认路径示意 | 许可证 / 备注 |
-|---|---|---|---|---|
-| Xing-Audio-DialectASR | stage31_asr (dialectasr) | `dialectasr.model_code_dir` / `config_path` / `model_path` | `Xing-Audio-DialectASR/model/xing_audio_dialectasr/`（代码随仓库提供） | 权重不随仓库分发。可从 [ModelScope](https://www.modelscope.cn/models/XingChen-AGI/Xing-Audio-DialectASR) 或 [HuggingFace](https://huggingface.co/XingChen-AGI/Xing-Audio-DialectASR) 获取，解压后按包内目录结构放入该路径 |
-| Xing-Audio-NVVASR | stage31_asr (nvvasr) | `vllm_servers.nvvasr.model_path` | `/path/to/nvvasr_checkpoint` | `https://huggingface.co/XingChen-AGI/Xing-Audio-NVVASR` |
-
-## BFA 强制对齐说明
-
-BFA = Bournemouth Forced Aligner，由两个独立部分组成，**许可证不同**：
-
-| 组件 | 来源 | 许可证 | 安装方式 |
+| Model | Stage | Configuration Keys | How to Obtain |
 |---|---|---|---|
-| Python 包本体 | PyPI: `bournemouth-forced-aligner` | **GPLv3**（copyleft） | `pip install bournemouth-forced-aligner` |
-| MBFA-latin 预设权重 | HF: `Tabahi/mbfa-latin` | **AGPL-3.0**（传染性更强） | 按上游说明下载并放入 BFA 预设目录 |
+| Xing-Audio-DialectASR | stage31_asr (dialectasr) | `dialectasr.model_code_dir` / `config_path` / `model_path` | `bash scripts/download_pretrained_models.sh Xing-Audio-DialectASR`; alternatively fetch it manually from [ModelScope](https://www.modelscope.cn/models/XingChen-AGI/Xing-Audio-DialectASR) or [HuggingFace](https://huggingface.co/XingChen-AGI/Xing-Audio-DialectASR), then extract it into `Xing-Audio-DialectASR/model/xing_audio_dialectasr/` following the directory layout of the archive |
+| Xing-Audio-NVVASR | stage31_asr (nvvasr) | `vllm_servers.nvvasr.model_path` | `bash scripts/download_pretrained_models.sh Xing-Audio-NVVASR`; alternatively fetch it manually from [HuggingFace](https://huggingface.co/XingChen-AGI/Xing-Audio-NVVASR) |
 
-代码层面只调用 pip 包（`pipelines/stage51_ctc_bfa/`），不引用 `third_party/`。
+## BFA Forced Alignment Notes
 
-- 仅研究用途：可将 `forced_alignment.backend` 设为 `mms_fa`，但 MMS-FA 为 CC-BY-NC，同样禁止商用；
-- 商业交付：需自行替换为可商用的强制对齐方案，或获得相应授权。
+BFA = Bournemouth Forced Aligner. It consists of two independent components with **different licenses**:
 
-## vLLM 服务模型映射
+| Component | Source | License | Installation |
+|---|---|---|---|
+| The Python package itself | PyPI: `bournemouth-forced-aligner` | **GPLv3** (copyleft) | `pip install bournemouth-forced-aligner` |
+| MBFA-latin preset weights | HF: `Tabahi/mbfa-latin` | **AGPL-3.0** (stronger copyleft) | Download per the upstream instructions and place into the BFA preset directory |
 
-stage20 / stage31 中以 vLLM 服务形式加载的模型，配置位于 `vllm_servers.<name>`，启动脚本为 `scripts/vllm_servers/start_<name>_vllm.sh`。
+At the code level, only the pip package is invoked (`pipelines/stage51_ctc_bfa/`); `third_party/` is not referenced.
 
-| Service | 模型子目录 / 路径 | served-model-name | 端口 |
+- Research use only: set `forced_alignment.backend` to `mms_fa`; note, however, that MMS-FA is CC-BY-NC and likewise prohibits commercial use;
+- Commercial delivery: you must replace it with a forced alignment solution whose license permits commercial use, or obtain the appropriate authorization.
+
+## vLLM Service Model Mapping
+
+Models loaded through vLLM services in stage20 / stage31 are configured under `vllm_servers.<name>`, with the launcher script `scripts/vllm_servers/start_<name>_vllm.sh`.
+
+| Service | Model Subdirectory / Path | served-model-name | Port |
 |---|---|---|---|
 | `moss` | `MOSS-Transcribe-Diarize` | `MOSS-Transcribe-Diarize` | 60829 |
 | `qwen3asr` | `Qwen3-ASR-1.7B` | `Qwen/Qwen3-ASR-1.7B` | 59736 |
 | `whisper` | `whisper_large_v3` | `openai/whisper-large-v3` | 59637 |
 | `canary` | `canary_qwen_25b` | `nvidia/canary-qwen-2.5b` | 60829 |
-| `nvvasr` | 绝对路径，自研 checkpoint | `nvv-asr` | 59737 |
+| `nvvasr` | `pretrained_models/Xing-Audio-NVVASR` (either an absolute path or `model_path` works) | `nvvasr` | 59737 |
 
-> 端口以 `conf/pipeline.yaml` 为准；同机部署时注意 `moss` 与 `canary` 默认端口相同，需要错开。
+> Ports follow `conf/pipeline.yaml`; when deploying on the same machine, note that `moss` and `canary` share the same default port and must be assigned different ports.
 
-Silero VAD（stage11 / stage20 / stage22 共用）由 `silero-vad` pip 包内置，`vad.model_path` 留空即使用默认模型。
+Silero VAD (shared by stage11 / stage20 / stage22) is bundled with the `silero-vad` pip package; leave `vad.model_path` empty to use the default model.
 
 
 > [!NOTE]
-> 为避免授权问题，实际生产中也可接入 Qwen3-ForceAlign 等其他开源可免费商用模型；由于输入输出接口差异，未合并进当前代码，以保持代码简洁。
+> To avoid licensing issues, other open-source models that are free for commercial use, such as Qwen3-ForceAlign, have also been used in actual production. Due to differences in their input / output interfaces, they have not been merged into the current codebase in order to keep the code concise.
 
-## 相关文档
+## Related Documentation
 
-- 各 stage 详细说明：[stages.md](stages.md)
-- 配置项总览：[configuration.md](configuration.md)
-- vLLM 服务运维：[vllm_servers.md](vllm_servers.md)
+- Detailed per-stage documentation: [stages.md](stages.md)
+- Configuration reference: [configuration.md](configuration.md)
+- vLLM service operations: [vllm_servers.md](vllm_servers.md)

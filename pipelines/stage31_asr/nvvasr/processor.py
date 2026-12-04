@@ -3,7 +3,7 @@
 封装基于 NVV-ASR vLLM 服务的 ASR 转写逻辑：常驻线程池、并发请求、按原始顺序回填。
 不依赖 Redis / 进程调度，可独立实例化和测试。
 
-与 qwen3asr processor 的区别：model_name 为 nvv-asr，对应 stage31 前启动的
+与 qwen3asr processor 的区别：model_name 为 nvvasr，对应 stage31 前启动的
 NVV-ASR vLLM 服务。
 """
 
@@ -52,7 +52,7 @@ class NvvasrProcessorConfig:
     """
 
     server_url: str
-    model_name: str = "nvv-asr"
+    model_name: str = "nvvasr"
     sample_rate: int = 16000
     max_workers: int = 16
     timeout: int = 600
@@ -79,7 +79,7 @@ def transcribe_nvvasr(
     Args:
         session: requests 会话实例。
         server_url: vllm 服务地址，如 http://localhost:port/path。
-        model_name: 模型名称，如 nvv-asr。
+        model_name: 模型名称，如 nvvasr。
         waveform: 一维 numpy array [N], float waveform。
         sample_rate: 采样率。
         timeout: 请求超时秒数。

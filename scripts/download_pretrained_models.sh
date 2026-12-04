@@ -6,7 +6,8 @@
 # 可选模型:
 #   FireRedASR2-AED  FireRedLID  whisper_large_v3
 #   canary_qwen_25b  Qwen3-ASR-1.7B  MOSS-Transcribe-Diarize
-#   Xing-Audio-DialectASR 权重不随仓库分发，不在此脚本下载（获取方式见 docs/models.md）
+#   Xing-Audio-NVVASR      （vLLM checkpoint，HF 托管，下载到 pretrained_models/）
+#   Xing-Audio-DialectASR  （代码随仓库提供，权重下载到 Xing-Audio-DialectASR/model/）
 #   htdemucs  (Demucs HTDemucs 权重, 非 HuggingFace 托管)
 #   bytesep   (ByteDance ResUNet143_Subbandtime 权重, Zenodo 托管, 可商用)
 #   campplus  (WeSpeaker CAM++ 说话人 embedding ONNX, HuggingFace 托管, 可商用)
@@ -39,8 +40,14 @@ ALL_MODELS=(
     "canary_qwen_25b|nvidia/canary-qwen-2.5b"
     "Qwen3-ASR-1.7B|Qwen/Qwen3-ASR-1.7B"
     "MOSS-Transcribe-Diarize|OpenMOSS-Team/MOSS-Transcribe-Diarize"
-    # Xing-Audio-DialectASR 权重不随仓库分发，不在此脚本下载；
-    # 获取方式见 docs/models.md。
+    "Xing-Audio-NVVASR|XingChen-AGI/Xing-Audio-NVVASR"
+)
+
+# ===================== vendor代码随仓库提供的模型定义 =====================
+# 代码位于仓库内的 vendor 目录，权重需下载到该目录下，模型路径按 code_dir 相对解析。
+# 格式: "目录名|HuggingFace模型ID|仓库内子目录|下载目标(相对项目根)"
+VENDOR_MODELS=(
+    "Xing-Audio-DialectASR|XingChen-AGI/Xing-Audio-DialectASR|Xing-Audio-DialectASR|Xing-Audio-DialectASR/model"
 )
 
 # ===================== 非 HuggingFace 模型定义 =====================
@@ -69,6 +76,10 @@ else
         local_name="${entry%%|*}"
         SELECTED+=("$local_name")
     done
+    for entry in "${VENDOR_MODELS[@]}"; do
+        local_name="${entry%%|*}"
+        SELECTED+=("$local_name")
+    done
 fi
 
 # ===================== 下载函数 =====================
@@ -86,6 +97,39 @@ download_model() {
     echo "[DOWNLOAD] ${local_name} <- ${hf_model_id}"
     hf download "${hf_model_id}" --local-dir "${target}"
     echo "[DONE] ${local_name} 下载完成: ${target}"
+}
+
+# Xing-Audio-DialectASR模型下载（代码随仓库，权重落入 vendor 目录内）
+# 从 HuggingFace 仓库的指定子目录下载，再移动到下载目标目录
+download_vendor_model() {
+    local vendor_name="$1"
+    local hf_model_id="$2"
+    local repo_subdir="$3"
+    local target_dir="$4"   # 相对项目根
+
+    local target="${PROJECT_ROOT}/${target_dir}"
+
+    if [[ -d "${target}" && "$(ls -A "${target}" 2>/dev/null)" ]]; then
+        echo "[SKIP] ${vendor_name} 已存在: ${target}"
+        return 0
+    fi
+
+    echo "[DOWNLOAD] ${vendor_name} <- ${hf_model_id}:${repo_subdir}"
+    local tmp_dir
+    tmp_dir="$(mktemp -d)"
+    hf download "${hf_model_id}" --local-dir "${tmp_dir}"
+    local downloaded="${tmp_dir}/${repo_subdir}"
+    if [[ ! -d "${downloaded}" ]]; then
+        echo "[ERROR] ${vendor_name}: HF 仓库中未找到子目录 ${repo_subdir}" >&2
+        rm -rf "${tmp_dir}"
+        return 1
+    fi
+    # 整体移动，保持仓库内目录层级（代码按 model/xing_audio_dialectasr/... 解析路径）
+    mkdir -p "${target}"
+    subdir_name="${repo_subdir##*/}"
+    mv "${downloaded}" "${target}/${subdir_name}"
+    rm -rf "${tmp_dir}"
+    echo "[DONE] ${vendor_name} 下载完成: ${target}"
 }
 
 # 非 HuggingFace 模型下载（直接 URL）
@@ -135,10 +179,26 @@ for selected_name in "${SELECTED[@]}"; do
             break
         fi
     done
+    [[ "$found" == true ]] && continue
+
+    # 3. 匹配供应商模型（代码随仓库，权重落入 vendor 目录）
+    for entry in "${VENDOR_MODELS[@]}"; do
+        local_name="${entry%%|*}"
+        rest="${entry#*|}"
+        hf_model_id="${rest%%|*}"
+        rest2="${rest#*|}"
+        repo_subdir="${rest2%%|*}"
+        target_dir="${rest2##*|}"
+        if [[ "$local_name" == "$selected_name" ]]; then
+            download_vendor_model "$local_name" "$hf_model_id" "$repo_subdir" "$target_dir"
+            found=true
+            break
+        fi
+    done
 
     if [[ "$found" == false ]]; then
         echo "[WARN] 未知模型名: ${selected_name}，跳过"
-        echo "       可用模型: ${ALL_MODELS[@]//|*/ } ${URL_MODELS[@]//|*/ }"
+        echo "       可用模型: ${ALL_MODELS[@]//|*/ } ${URL_MODELS[@]//|*/ } ${VENDOR_MODELS[@]//|*/ }"
     fi
 done
 

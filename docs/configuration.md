@@ -1,49 +1,51 @@
-# 配置参考
+# Configuration Reference
 
-> `conf/pipeline.yaml` 的完整配置说明、覆盖规则与调优建议。
+**English** | [简体中文](configuration_zh.md)
 
-[文档索引](README.md) · [项目主页](../README.md) · [系统架构](architecture.md) · [各阶段说明](stages.md)
+> Complete reference for `conf/pipeline.yaml`: all configuration keys, override rules, and tuning guidance.
 
----
-
-## 目录
-
-- [配置文件与优先级](#配置文件与优先级)
-- [基础设施](#基础设施)
-  - [env：运行环境](#env运行环境)
-  - [data_dirs：数据目录](#data_dirs数据目录)
-  - [redis：任务队列](#redis任务队列)
-  - [task：运行参数](#task运行参数)
-  - [alert_mail：邮件告警](#alert_mail邮件告警)
-- [管线控制](#管线控制)
-  - [pretrained_models：模型根目录](#pretrained_models模型根目录)
-  - [run：运行参数](#run运行参数)
-  - [stages：并发配置](#stages并发配置)
-  - [后端选择](#后端选择)
-- [Stage 参数](#stage-参数)
-- [vLLM 服务配置](#vllm-服务配置)
-- [Doris 入库配置](#doris-入库配置)
-- [配置校验](#配置校验)
+[Documentation Hub](README.md) · [Project Home](../README.md) · [System Architecture](architecture.md) · [Stage Reference](stages.md)
 
 ---
 
-## 配置文件与优先级
+## Table of Contents
 
-| 文件 | 用途 | 是否入库 |
+- [Configuration Files and Priority](#configuration-files-and-priority)
+- [Infrastructure](#infrastructure)
+  - [env: Runtime Environment](#env-runtime-environment)
+  - [data_dirs: Data Directories](#data_dirs-data-directories)
+  - [redis: Task Queue](#redis-task-queue)
+  - [task: Task Runtime Parameters](#task-task-runtime-parameters)
+  - [alert_mail: Email Alerts](#alert_mail-email-alerts)
+- [Pipeline Control](#pipeline-control)
+  - [pretrained_models: Model Root Directory](#pretrained_models-model-root-directory)
+  - [run: Run Parameters](#run-run-parameters)
+  - [stages: Concurrency Settings](#stages-concurrency-settings)
+  - [Backend Selection](#backend-selection)
+- [Stage Parameters](#stage-parameters)
+- [vLLM Server Configuration](#vllm-server-configuration)
+- [Doris Sink Configuration](#doris-sink-configuration)
+- [Configuration Validation](#configuration-validation)
+
+---
+
+## Configuration Files and Priority
+
+| File | Purpose | Version-Controlled |
 |---|---|---|
-| `conf/pipeline.yaml.example` | 主配置模板 | 是 |
-| `conf/pipeline.yaml` | 实际运行配置 | 否（`.gitignore`） |
-| `conf/sink_db/doris.yaml.example` | Doris 配置模板 | 是 |
-| `conf/sink_db/doris.yaml` | 实际 Doris 配置 | 否（`.gitignore`） |
+| `conf/pipeline.yaml.example` | Main configuration template | Yes |
+| `conf/pipeline.yaml` | Actual runtime configuration | No (`.gitignore`) |
+| `conf/sink_db/doris.yaml.example` | Doris configuration template | Yes |
+| `conf/sink_db/doris.yaml` | Actual Doris configuration | No (`.gitignore`) |
 
 ```bash
 cp conf/pipeline.yaml.example conf/pipeline.yaml
 cp conf/sink_db/doris.yaml.example conf/sink_db/doris.yaml
 ```
 
-**加载优先级**：环境变量 > YAML 配置文件 > 代码默认值。
+**Load priority**: environment variables > YAML configuration file > hardcoded defaults.
 
-**环境变量覆盖格式**：`PIPELINE_<层级>__<层级>__<KEY>`，双下划线分隔层级，全大写，各层自动转为小写 key。
+**Environment variable override format**: `PIPELINE_<LEVEL>__<LEVEL>__<KEY>` — nesting levels are separated by double underscores, everything is uppercase, and each level is automatically converted to its lowercase configuration key.
 
 ```bash
 export PIPELINE_DATA_DIRS__RAW_DIR=/data/speech/raw/my-dataset/
@@ -53,44 +55,44 @@ export PIPELINE_SOURCE_SEPARATION__BACKEND=bytesep
 ```
 
 > [!TIP]
-> 环境变量适合在容器化或临时排障时覆盖少量参数；长期配置请写入 YAML，避免运行时行为不一致。
+> Environment variable overrides are convenient in containerized deployments or ad-hoc troubleshooting, where only a few parameters need changing. For long-term settings, write them into the YAML file to keep runtime behavior consistent.
 
 ---
 
-## 基础设施
+## Infrastructure
 
-### env：运行环境
+### env: Runtime Environment
 
 ```yaml
 env:
   conda_activate_script: /path/to/miniconda3/bin/activate
 ```
 
-`run_task_manager.sh` 与 `run_pipeline.sh` 会先 `source` 该脚本再 `conda activate` 对应环境。
+`run_task_manager.sh` and `run_pipeline.sh` first `source` this script, then `conda activate` the target environment.
 
-### data_dirs：数据目录
+### data_dirs: Data Directories
 
 ```yaml
 data_dirs:
-  raw_dir: /path/to/raw/audio/       # 必须以 / 结尾
-  output_base: /path/to/output/     # 所有产物根目录
-  audio_list_path: ""               # 可选；留空则用 {output_base}/{dataset}.jsonl
+  raw_dir: /path/to/raw/audio/       # must end with /
+  output_base: /path/to/output/     # root of all generated artifacts
+  audio_list_path: ""               # optional; defaults to {output_base}/{dataset}.jsonl when empty
 ```
 
-**路径约定**
+**Path convention**
 
 ```text
 source_audio_path = raw_audio_path.replace(raw_dir, output_base).with_suffix('.flac')
 ```
 
-- `raw_dir` 必须是完整前缀并以 `/` 结尾，不能是其他路径的子串；
-- 人声分离产物统一写入 `${output_base}/demucs/`（`run_task_manager.sh` 以 `--output_base ${output_base}/demucs/` 调用 stage00）；
-- 其余 stage 的产物目录见 [architecture.md · 产物目录](architecture.md#产物目录)。
+- `raw_dir` must be a complete prefix, end with `/`, and never appear as a substring of other paths;
+- Source separation outputs are always written to `${output_base}/demucs/` (`run_task_manager.sh` invokes stage00 with `--output_base ${output_base}/demucs/`);
+- For the output directories of the remaining stages, see [architecture.md · Output Directories](architecture.md#artifact-directories).
 
 > [!WARNING]
-> 若修改 `raw_dir` 或 `output_base`，已生成的任务列表与历史产物路径将失效，需重新生成任务列表（去掉 `--skip_stage00`）。
+> If you change `raw_dir` or `output_base`, previously generated task inventories and historical artifact paths become invalid. Regenerate the task inventory (without `--skip_stage00`).
 
-### redis：任务队列
+### redis: Task Queue
 
 ```yaml
 redis:
@@ -101,34 +103,34 @@ redis:
     socket_timeout: 8
     socket_connect_timeout: 3
     max_connections: 600
-  batch_pipe: 1000        # 导入 pipeline 批量大小
-  block_timeout: 1        # BLPOP 超时（秒）
+  batch_pipe: 1000        # pipeline batch size for task import
+  block_timeout: 1        # BLPOP timeout (seconds)
 ```
 
-| 参数 | 说明 |
+| Parameter | Description |
 |---|---|
-| `max_connections` | 连接池上限，多节点大规模消费时需调大 |
-| `batch_pipe` | 任务导入的批量管道大小，影响导入吞吐 |
-| `block_timeout` | 队列阻塞读取超时，影响 Worker 退避灵敏度 |
+| `max_connections` | Connection pool limit; increase for large-scale multi-node consumption |
+| `batch_pipe` | Batch pipeline size for task import; affects import throughput |
+| `block_timeout` | Blocking-read timeout on the queue; controls worker back-off responsiveness |
 
-### task：运行参数
+### task: Task Runtime Parameters
 
 ```yaml
 task:
-  max_run_sec: 3600       # 单任务最大执行时长，超时回收重排
-  max_thread: 16          # 每进程最大线程数
+  max_run_sec: 3600       # maximum execution time per task; timed-out tasks are recycled and re-queued
+  max_thread: 16          # maximum threads per process
 ```
 
 > [!IMPORTANT]
-> 运行期间任务**不续期**。处理数小时超长音频时，请把 `max_run_sec` 调大到覆盖单个任务的最长耗时，否则会被超时扫描迁移。
+> Tasks are **never renewed** while running. When processing ultra-long audio of several hours, raise `max_run_sec` to cover the longest possible single task, otherwise the timeout scanner will migrate it away and re-queue it.
 
-### alert_mail：邮件告警
+### alert_mail: Email Alerts
 
 ```yaml
 alert_mail:
-  enabled: false                    # 设为 true 启用
+  enabled: false                    # set to true to enable
   smtp_host: smtp.example.com
-  smtp_port: 465                   # 465 用 SSL，587 用 STARTTLS
+  smtp_port: 465                   # 465 for SSL, 587 for STARTTLS
   smtp_user: alert@example.com
   smtp_password: "your_password"
   use_ssl: true
@@ -138,33 +140,33 @@ alert_mail:
   subject_prefix: "[Pipeline告警]"
 ```
 
-触发场景：子进程崩溃、取任务异常、`atomic_complete` 失败。告警内容包含节点 IP、PID 与 traceback；发送失败仅记录日志，不影响主流程。
+Triggered by: subprocess crashes, task-fetch errors, and `atomic_complete` failures. Alert messages include the node IP, PID, and traceback; a failed send is only logged and never interrupts the main flow.
 
 ---
 
-## 管线控制
+## Pipeline Control
 
-### pretrained_models：模型根目录
+### pretrained_models: Model Root Directory
 
 ```yaml
 pretrained_models:
   dir: ./pretrained_models
 ```
 
-相对模型路径基于此目录拼接，绝对路径原样返回。`scripts/download_pretrained_models.sh` 默认下载到该目录。
+Relative model paths are resolved against this directory; absolute paths are used as-is. `scripts/download_pretrained_models.sh` downloads weights into this directory by default.
 
-### run：运行参数
+### run: Run Parameters
 
 ```yaml
 run:
   asr_engines: canary,whisper,frdasr,dialectasr,qwen3asr,nvvasr
 ```
 
-CLI `--asr_engines` 可覆盖。未列出的引擎不会导入队列，也不会被 `run_pipeline.sh` 执行。
+Can be overridden by the CLI `--asr_engines` option. Engines not listed here are never imported into the queue and never executed by `run_pipeline.sh`.
 
-### stages：并发配置
+### stages: Concurrency Settings
 
-`stages` 决定每个 stage 的 conda 环境与并行模型。以下为参考值，**请按机器规格调整**：
+`stages` determines the conda environment and the parallel model for each stage. The values below are for reference only — **tune them to your hardware**:
 
 ```yaml
 stages:
@@ -193,26 +195,26 @@ stages:
   stage60_merge:        { conda_env: xing_audio_dp, use_gpu: false, num_processes: 4, workers_per_process: 2 }
 ```
 
-| 参数 | 说明 |
+| Parameter | Description |
 |---|---|
-| `conda_env` | Worker 使用的 conda 环境名 |
-| `use_gpu` | `true` 按 GPU 数启动进程；`false` 按 `num_processes` 启动 |
-| `workers_per_gpu` | GPU 模式下每进程 worker 数 |
-| `workers_per_process` | CPU 模式下每进程 worker 数 |
-| `num_processes` | CPU 模式下进程数 |
+| `conda_env` | Name of the conda environment used by the workers |
+| `use_gpu` | With `true`, one process is started per GPU; with `false`, `num_processes` processes are started |
+| `workers_per_gpu` | Number of workers per process in GPU mode |
+| `workers_per_process` | Number of workers per process in CPU mode |
+| `num_processes` | Number of processes in CPU mode |
 
-**环境分工**
+**Environment breakdown**
 
-| 环境 | 承载内容 |
+| Environment | What it hosts |
 |---|---|
-| `xing_audio_dp` | 主流水线、人声分离（Demucs）、说话人切分/映射、vLLM client、质量评估、对齐、标点、合并 |
-| `frdasr2s` | FireRedASR2-AED、FireRedLID、Xing-Audio-DialectASR |
-| `bytesep` | ByteSep 人声分离 |
+| `xing_audio_dp` | Main pipeline, source separation (Demucs), speaker diarization/mapping, vLLM clients, quality evaluation, alignment, punctuation, merge |
+| `frdasr2s` | FireRedASR2-AED, FireRedLID, Xing-Audio-DialectASR |
+| `bytesep` | ByteSep source separation |
 | `bfa` | Bournemouth Forced Aligner |
 
-> 环境名为示例。若你使用其他命名，请同步修改此处以及 `vllm_servers.*.conda_env`。
+> The environment names above are examples. If you use different names, update them here as well as in `vllm_servers.*.conda_env`.
 
-### 后端选择
+### Backend Selection
 
 ```yaml
 source_separation:
@@ -225,29 +227,29 @@ forced_alignment:
   backend: mms_fa        # mms_fa | bfa
 ```
 
-切换后端只需修改对应 `*.backend` 字段，代码无需分支。`run_task_manager.sh` / `run_pipeline.sh` 会读取这些字段自动决定导入与执行哪个 stage 变体。
+Switching a backend only requires changing the corresponding `*.backend` field — no code branches are needed. `run_task_manager.sh` / `run_pipeline.sh` read these fields and automatically decide which stage variant to import and execute.
 
-| 配置项 | 可选值 | 特性 | 许可证提示 |
+| Configuration key | Options | Characteristics | License notes |
 |---|---|---|---|
-| `source_separation.backend` | `demucs` / `bytesep` | Demucs 4-stem，效果略优；ByteSep 2-stem，可商用 | Demucs 非商用；ByteSep 可商用 |
-| `speaker_embedding.backend` | `voxblink2` / `campplus` | VoxBlink2 精度高；CAM++ 可商用 | VoxBlink2 不可商用；CAM++ 可商用 |
-| `forced_alignment.backend` | `mms_fa` / `bfa` | MMS-FA 开箱即用；BFA 支持多语种但有 copyleft | MMS-FA CC-BY-NC；BFA GPLv3 + AGPL-3.0 |
+| `source_separation.backend` | `demucs` / `bytesep` | Demucs is 4-stem with slightly better quality; ByteSep is 2-stem and commercially usable | Demucs is non-commercial; ByteSep is commercial-friendly |
+| `speaker_embedding.backend` | `voxblink2` / `campplus` | VoxBlink2 offers higher accuracy; CAM++ is commercially usable | VoxBlink2 is non-commercial; CAM++ is commercial-friendly |
+| `forced_alignment.backend` | `mms_fa` / `bfa` | MMS-FA works out of the box; BFA supports more languages but is copyleft | MMS-FA is CC-BY-NC; BFA is GPLv3 + AGPL-3.0 |
 
-> 许可证矩阵详见 [models.md](models.md#许可证总览)。
+> For license details, see [models.md · BFA Forced Alignment Notes](models.md#bfa-forced-alignment-notes).
 
 ---
 
-## Stage 参数
+## Stage Parameters
 
-### stage10：人声分离
+### stage10: Source Separation
 
 ```yaml
 demucs:
   model_path: ./pretrained_models/htdemucs/955717e8-8726e21a.th
   batch_size: 50
-  output_sr: 24000        # 输出采样率（模型原生 44100Hz 重采样到此值）
-  save_16k: false         # 生成 16kHz 重采样 WAV（为 true 时可跳过 stage11）
-  save_vad: false         # 计算并保存 VAD 帧概率（依赖 save_16k）
+  output_sr: 24000        # output sample rate (the model's native 44100 Hz is resampled to this value)
+  save_16k: false         # also emit a 16 kHz resampled WAV (if true, stage11 can be skipped)
+  save_vad: false         # compute and save VAD frame probabilities (depends on save_16k)
 
 bytesep:
   model_path: ./pretrained_models/bytesep/resunet143_subbtandtime_vocals_8.7dB_500k_steps_v2.pth
@@ -257,7 +259,7 @@ bytesep:
   save_vad: true
 ```
 
-### stage20：说话人切分（MOSS）
+### stage20: Speaker Diarization (MOSS)
 
 ```yaml
 moss_transcribe_diarize:
@@ -267,13 +269,13 @@ moss_transcribe_diarize:
   model_name: MOSS-Transcribe-Diarize
   temperature: 0
   max_new_tokens: 65536
-  prompt: 请将音频转写为文本...
+  prompt: 请将音频转写为文本，每一段需以起始时间戳和说话人编号（[S01]、[S02]、[S03]…）开头，……（Chinese; full text in pipeline.yaml.example）
   vad_sample_rate: 16000
   silence_gap_sec_list: [5.0, 4.0, 3.0, 2.0, 1.0, 0.4, 0.3, 0.2, 0.15]
   silence_threshold: 0.5
 ```
 
-### stage21：说话人标签映射
+### stage21: Speaker Label Mapping
 
 ```yaml
 speaker_map:
@@ -286,15 +288,15 @@ speaker_map:
   min_spk_duration_sec: 0.5
   voxblink2:
     model_path: ./pretrained_models/voxblink2_samresnet100_ft/voxblink2_samresnet100_ft.onnx
-    thresh_inner: 0.95
+    thresh_inner: 1000
     thresh_inter: 0.6
   campplus:
     model_path: ./pretrained_models/campplus/voxceleb_CAM++.onnx
-    thresh_inner: 0.90
+    thresh_inner: 1000
     thresh_inter: 0.55
 ```
 
-### stage22：拼接与首尾调整
+### stage22: Concatenation and Leading/Trailing Silence Adjustment
 
 ```yaml
 segment_concat:
@@ -316,11 +318,11 @@ segment_concat:
   adj_rms_percentile_max: 95.0
   adj_min_silence_ms: 50.0
   adj_max_silence_ms: 150.0
-  adj_search_range_ms: 1000.0
+  adj_search_range_ms: 200.0
   adj_threshold_ratio: 0.10
 
 vad:
-  model_path: null       # null 使用 silero-vad pip 包内置模型
+  model_path: null       # null uses the model bundled with the silero-vad pip package
   hop_size: 0.032
   frame_sec: 0.032
 
@@ -329,20 +331,20 @@ silence_detection:
   min_silence_frames: 3
 ```
 
-### segment_filter：分段过滤
+### segment_filter: Segment Filtering
 
-`stage30_lid` / `stage31_asr` 共享的过滤策略：
+Shared filtering policy for `stage30_lid` / `stage31_asr`:
 
 ```yaml
 segment_filter:
-  min_seg_duration: 0.49      # 最小 segment 时长（秒）
-  max_seg_duration: 60.0      # 最大 segment 时长（秒）
-  single_speaker_only: true   # 仅处理单说话人 segment
+  min_seg_duration: 0.49      # minimum segment duration (seconds)
+  max_seg_duration: 60.0      # maximum segment duration (seconds)
+  single_speaker_only: true   # only process single-speaker segments
 ```
 
-单个引擎需差异化时，在其配置块下增加完整的 `segment_filter` 子块；**不支持部分覆盖**（启动时 fail-fast）。
+When a specific engine needs different values, add a complete `segment_filter` sub-block under that engine's own configuration block; **partial overrides are not supported** (fail-fast at startup).
 
-### stage30：语种识别
+### stage30: Language Identification
 
 ```yaml
 fireredlid:
@@ -353,9 +355,9 @@ fireredlid:
   sample_rate: 16000
 ```
 
-### stage31：ASR 引擎
+### stage31: ASR Engines
 
-本地推理引擎：
+Local inference engines:
 
 ```yaml
 fireredasraed:
@@ -372,8 +374,10 @@ fireredasraed:
   sample_rate: 16000
   use_gpu: true
 
-# 端到端多方言 ASR（含方言识别 / 标点 / 时间戳），代码 vendor 于 Xing-Audio-DialectASR/；
-# 模型权重不随仓库分发，获取后放到 Xing-Audio-DialectASR/model/xing_audio_dialectasr/
+# End-to-end multi-dialect ASR (with dialect identification / punctuation / timestamps);
+# the code is vendored in Xing-Audio-DialectASR/.
+# Model weights are not distributed with the repository: place them under
+# Xing-Audio-DialectASR/model/xing_audio_dialectasr/ after obtaining them.
 dialectasr:
   model_code_dir: Xing-Audio-DialectASR
   model_path: model/xing_audio_dialectasr/xing_audio_dialectasr.pt
@@ -385,7 +389,7 @@ dialectasr:
   cudnn_benchmark: true
 ```
 
-vLLM client 引擎：
+vLLM client engines:
 
 ```yaml
 qwen3asr:
@@ -399,7 +403,7 @@ qwen3asr:
   max_retries: 3
 
 nvvasr:
-  model_name: nvv-asr
+  model_name: nvvasr
   sample_rate: 16000
   max_workers: 16
   timeout: 600
@@ -421,7 +425,7 @@ canary:
   max_workers: 8
 ```
 
-### stage40 ~ 44：质量评估
+### stage40 ~ 44: Quality Evaluation
 
 ```yaml
 squim:
@@ -437,14 +441,14 @@ fullband_energy:
   sample_rate: 24000
 
 deepfilternet:
-  df_init_dir: ""                                  # 兼容字段，可留空
+  df_init_dir: ""                                  # compatibility field, may stay empty
   model_path: ./pretrained_models/deepfilternet/enc.onnx
   inter_op_threads: 1
   intra_op_threads: 1
   min_seg_duration: 0.49
 ```
 
-### stage51：强制对齐
+### stage51: Forced Alignment
 
 ```yaml
 mms_fa:
@@ -453,14 +457,14 @@ mms_fa:
   batch_size: 8
 
 bfa:
-  preset: en-us       # 82 种语言预设，如 en-us / zh / ja / ko / fr / de
-  duration_max: 30    # BFA 最大段长度（秒）
+  preset: en-us       # 82 language presets, e.g. en-us / zh / ja / ko / fr / de
+  duration_max: 30    # maximum segment length for BFA (seconds)
   batch_size: 8
 ```
 
 ---
 
-## vLLM 服务配置
+## vLLM Server Configuration
 
 ```yaml
 vllm_servers:
@@ -469,7 +473,7 @@ vllm_servers:
     health_timeout: 600
     health_interval: 5
   moss:
-    conda_env: moss_trans_90min
+    conda_env: vllm_v23
     model_subdir: MOSS-Transcribe-Diarize
     served_model_name: MOSS-Transcribe-Diarize
     port: 60829
@@ -477,7 +481,7 @@ vllm_servers:
     max_num_seqs: 1024
     gpu_memory_utilization: 0.85
   qwen3asr:
-    conda_env: moss_trans_90min
+    conda_env: vllm_v23
     model_subdir: Qwen3-ASR-1.7B
     served_model_name: Qwen/Qwen3-ASR-1.7B
     port: 59736
@@ -485,15 +489,15 @@ vllm_servers:
     max_num_seqs: 2048
     gpu_memory_utilization: 0.7
   nvvasr:
-    conda_env: moss_trans_90min
-    model_path: /path/to/nvvasr_checkpoint
-    served_model_name: nvv-asr
+    conda_env: vllm_v23
+    model_path: ./pretrained_models/Xing-Audio-NVVASR
+    served_model_name: nvvasr
     port: 59737
     max_model_len: 4096
     max_num_seqs: 2048
     gpu_memory_utilization: 0.7
   whisper:
-    conda_env: moss_trans_90min
+    conda_env: vllm_v23
     model_subdir: whisper_large_v3
     served_model_name: openai/whisper-large-v3
     port: 59637
@@ -501,7 +505,7 @@ vllm_servers:
     max_num_seqs: 2048
     gpu_memory_utilization: 0.9
   canary:
-    conda_env: canary-qwen-2.5b-vllm
+    conda_env: vllm_canary
     model_subdir: canary_qwen_25b
     served_model_name: nvidia/canary-qwen-2.5b
     port: 60829
@@ -510,18 +514,18 @@ vllm_servers:
     gpu_memory_utilization: 0.5
 ```
 
-每个服务可用 `model_subdir`（相对 `pretrained_models.dir`）或 `model_path`（绝对路径，优先）指定模型位置。
+Each service locates its model either via `model_subdir` (relative to `pretrained_models.dir`) or via `model_path` (an absolute path; it takes precedence when both are present).
 
 > [!WARNING]
-> 同一节点同时部署多个 vLLM 服务时，需保证端口不冲突。默认配置中 `moss` 与 `canary` 均为 `60829`，请按实际部署修改其中一个。
+> When multiple vLLM services are deployed on the same node, make sure their ports do not conflict. In the default configuration both `moss` and `canary` use `60829`; adjust one of them to match your actual deployment.
 
-详见 [vllm_servers.md](vllm_servers.md)。
+See [vllm_servers.md](vllm_servers.md) for more details.
 
 ---
 
-## Doris 入库配置
+## Doris Sink Configuration
 
-`conf/sink_db/doris.yaml`（模板：`conf/sink_db/doris.yaml.example`）：
+`conf/sink_db/doris.yaml` (template: `conf/sink_db/doris.yaml.example`):
 
 ```yaml
 fe_host: 127.0.0.1
@@ -536,16 +540,16 @@ max_filter_ratio: "0.01"
 max_workers: 4
 ```
 
-环境变量前缀：`DORIS_SINK_`（扁平 key），如 `DORIS_SINK_FE_HOST`。详见 [doris_sink.md](doris_sink.md)。
+Environment variable prefix: `DORIS_SINK_` (flat keys), e.g. `DORIS_SINK_FE_HOST`. See [doris_sink.md](doris_sink.md) for more details.
 
 ---
 
-## 配置校验
+## Configuration Validation
 
-`pipelines/core/config_schema.py` 定义了与 `pipeline.yaml` 一一对应的 Pydantic 模型。可在加载后调用 `AppConfig(**config)` 进行完整性校验。
+`pipelines/core/config_schema.py` defines a set of Pydantic models that map one-to-one onto `pipeline.yaml`. After loading, call `AppConfig(**config)` to validate the entire configuration.
 
-新增或修改配置项时：
+When adding or modifying configuration keys:
 
-1. 同步更新 `conf/pipeline.yaml.example`；
-2. 在 `config_schema.py` 中补充对应字段与默认值；
-3. 若涉及新增 stage，同步更新 `stage_registry.py` 与 [stages.md](stages.md)。
+1. Update `conf/pipeline.yaml.example` accordingly;
+2. Add the corresponding fields and default values in `config_schema.py`;
+3. If the change introduces a new stage, also update `stage_registry.py` and [stages.md](stages.md).

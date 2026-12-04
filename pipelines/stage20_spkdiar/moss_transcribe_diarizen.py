@@ -21,13 +21,13 @@ def overlap(a: dict[str, float], b: dict[str, float]) -> float:
 
 
 def filter_rttm_overlap_same_speaker(
-    rttm_lines: list[dict[str, Any]], overlap_threshold_ms: int = 400
+    rttm_lines: list[dict[str, Any]], overlap_threshold_ms: int = 300
 ) -> list[dict[str, Any]]:
     """第一阶段：过滤 rttm。
 
     规则：
         1. 将所有片段按时间连通性划分为重叠组。
-        2. 组内只要存在任意一对同说话人片段重叠 > 阈值，整个重叠组全部丢弃。
+        2. 组内只要存在任意一对同说话人片段重叠 > 阈值，整个RTTM全部丢弃。
         3. 无违规同说话人重叠的组，全部保留。
     """
     eps = 1e-6
@@ -68,8 +68,7 @@ def filter_rttm_overlap_same_speaker(
                         break
                     ol = overlap(seg_i, seg_j)
                     if ol - threshold > eps:
-                        bad_group = True
-                        break
+                        return [] #全部结果都丢弃
                 if bad_group:
                     break
             if bad_group:
@@ -153,7 +152,7 @@ def merge_same_speaker(
 
 
 def moss2rttm(
-    moss_raw: str, segment_name: str, offset: float
+    moss_raw: str, segment_name: str, offset: float, audio_duration: float
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """MOSS 输出格式 [start][Sxx] 文本 [end] 转为标准 RTTM 字典列表。
 
@@ -176,6 +175,8 @@ def moss2rttm(
         if end - start <= eps:
             continue
         text = text.replace("\r\n", "\t").replace("\n", "\t")
+        if end - audio_duration >= eps:
+            return [], []
         rttm_lines.append(
             {
                 "start": round(start + offset, 3),
@@ -189,7 +190,7 @@ def moss2rttm(
     clips_del = filter_rttm_overlap_same_speaker(
         copy.deepcopy(rttm_lines), overlap_threshold_ms=300
     )
-    clips_merge = merge_same_speaker(clips_del)
+    clips_merge = merge_same_speaker(clips_del, merge_overlap_ms=300)
     return clips_merge, rttm_lines
 
 
@@ -220,9 +221,12 @@ def get_res_by_url(
     Returns:
         (合并后的片段列表, [原始文本], 原始解析片段列表)。
     """
+    assert len(waveform.shape) == 1
+    audio_duration = waveform.shape[0] / sample_rate
     mem_wav = io.BytesIO()
     sf.write(file=mem_wav, data=waveform, samplerate=sample_rate, format="WAV", subtype="PCM_16")
     del waveform
+    
     mem_wav.seek(0)
 
     form_data = {
@@ -249,5 +253,5 @@ def get_res_by_url(
     except Exception as e:
         raise RuntimeError(f"解析失败：返回非标准JSON，原始片段={resp.text[:800]} {e}") from e
     raw_text = result_json["text"]
-    res, raw_res = moss2rttm(raw_text, segment_name, offset)
+    res, raw_res = moss2rttm(raw_text, segment_name, offset, audio_duration=audio_duration)
     return res, [raw_text], raw_res

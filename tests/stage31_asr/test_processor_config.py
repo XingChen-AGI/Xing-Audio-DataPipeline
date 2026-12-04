@@ -59,7 +59,7 @@ _CONFIGS: list[tuple[str, str, str, dict[str, Any], list[tuple[str, Any]]]] = [
         "NvvasrProcessorConfig",
         {"server_url": "http://x"},
         [
-            ("model_name", "nvv-asr"),
+            ("model_name", "nvvasr"),
             ("sample_rate", 16000),
             ("temperature", 0.0),
             ("max_retries", 3),

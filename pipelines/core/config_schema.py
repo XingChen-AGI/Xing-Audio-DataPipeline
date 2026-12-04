@@ -224,7 +224,7 @@ class Qwen3ASRConfig(BaseModel):
 
 
 class NvvasrConfig(BaseModel):
-    model_name: str = "nvv-asr"
+    model_name: str = "nvvasr"
     sample_rate: int = 16000
     max_workers: int = 16
     timeout: int = 600

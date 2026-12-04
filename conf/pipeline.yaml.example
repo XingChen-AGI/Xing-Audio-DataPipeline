@@ -189,11 +189,11 @@ speaker_map:
   # 各 backend 特有参数（由 speaker_embedding.backend 选择）
   voxblink2:
     model_path: ./pretrained_models/voxblink2_samresnet100_ft/voxblink2_samresnet100_ft.onnx
-    thresh_inner: 0.95           # chunk 内说话人合并相似度阈值
+    thresh_inner: 1000           # chunk 内说话人合并相似度阈值
     thresh_inter: 0.6            # chunk 间说话人合并相似度阈值
   campplus:
     model_path: ./pretrained_models/campplus/voxceleb_CAM++.onnx
-    thresh_inner: 0.90           # chunk 内说话人合并相似度阈值（CAM++ 精度略低，阈值适当下调）
+    thresh_inner: 1000           # chunk 内说话人合并相似度阈值（CAM++ 精度略低，阈值适当下调）
     thresh_inter: 0.55           # chunk 间说话人合并相似度阈值（同上）
 
 # --- stage22: 拼接与首尾调整 ---
@@ -217,7 +217,7 @@ segment_concat:
   adj_rms_percentile_max: 95.0   # RMS 分位上限
   adj_min_silence_ms: 50.0   # 首尾最小静音时长（ms）
   adj_max_silence_ms: 150.0  # 首尾最大静音时长（ms）
-  adj_search_range_ms: 1000.0  # 向外探索时长（ms）
+  adj_search_range_ms: 200.0  # 向外探索时长（ms）
   adj_threshold_ratio: 0.10  # 静音阈值缩比
 
 # VAD 模型配置（stage22 及其他 stage 共用）
@@ -270,9 +270,9 @@ fireredasraed:
   use_gpu: true  # 是否使用 GPU 推理
 
 # Xing-Audio-DialectASR：端到端多方言 ASR（含方言识别/标点/时间戳），第三方维护。
-# 代码位于项目根目录 Xing-Audio-DialectASR/（随仓库提供）；模型权重不随仓库分发，
-# 请从 ModelScope (XingChen-AGI/Xing-Audio-DialectASR) 或 HuggingFace (XingChen-AGI)
-# 获取后放到 Xing-Audio-DialectASR/model/xing_audio_dialectasr/。
+# 代码位于项目根目录 Xing-Audio-DialectASR/（随仓库提供）；
+# 权重可用 bash scripts/download_pretrained_models.sh Xing-Audio-DialectASR
+# 一键下载到 Xing-Audio-DialectASR/model/xing_audio_dialectasr/。
 # 其 train.yaml 以 ./model/... 引用 cmvn / 词表，故 config_path/model_path 相对该目录解析。
 dialectasr:
   model_code_dir: Xing-Audio-DialectASR
@@ -295,7 +295,7 @@ qwen3asr:
   max_retries: 3      # HTTP 最大重试次数
 
 nvvasr:
-  model_name: nvv-asr  # 对应 vLLM --served-model-name
+  model_name: nvvasr  # 对应 vLLM --served-model-name
   sample_rate: 16000  # 目标采样率
   max_workers: 16     # 线程池并发数
   timeout: 600        # HTTP 请求超时（秒）
@@ -347,7 +347,7 @@ vllm_servers:
   nvvasr:
     conda_env: vllm_v23
     model_path: ./pretrained_models/Xing-Audio-NVVASR
-    served_model_name: nvv-asr
+    served_model_name: nvvasr
     port: 59737
     max_model_len: 4096
     max_num_seqs: 2048

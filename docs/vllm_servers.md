@@ -1,75 +1,77 @@
-# vLLM 服务管理
+# vLLM Server Management
 
-> vLLM 推理服务的清单、启动流程、生命周期与分布式 URL 发现机制。
+**English** | [简体中文](vllm_servers_zh.md)
 
-[文档索引](README.md) · [项目主页](../README.md) · [配置参考](configuration.md) · [分布式执行](distributed_execution.md)
+> Inventory, startup workflow, lifecycle, and distributed URL discovery for the vLLM inference services.
 
----
-
-## 目录
-
-- [服务清单](#服务清单)
-- [手动操作](#手动操作)
-- [自动生命周期](#自动生命周期)
-- [分布式 URL 发现](#分布式-url-发现)
-- [配置参数](#配置参数)
-- [启动脚本行为](#启动脚本行为)
-- [Worker 端调用](#worker-端调用)
+[Documentation Hub](README.md) · [Project Home](../README.md) · [Configuration Reference](configuration.md) · [Distributed Execution](distributed_execution.md)
 
 ---
 
-## 服务清单
+## Table of Contents
 
-需要 vLLM 的 stage：`stage20_spkdiar` 与 `stage31_asr` 的 `canary / whisper / qwen3asr / nvvasr`。服务通过 OpenAI 兼容 API 调用。
+- [Service Inventory](#service-inventory)
+- [Manual Operations](#manual-operations)
+- [Automatic Lifecycle](#automatic-lifecycle)
+- [Distributed URL Discovery](#distributed-url-discovery)
+- [Configuration Parameters](#configuration-parameters)
+- [Startup Script Behavior](#startup-script-behavior)
+- [Worker-Side Invocation](#worker-side-invocation)
 
-| 服务名 | 模型 | 用途 | 默认端口 | 并行模式 |
+---
+
+## Service Inventory
+
+Stages that require vLLM: `stage20_spkdiar`, plus the `canary / whisper / qwen3asr / nvvasr` backends of `stage31_asr`. The services are invoked through the OpenAI-compatible API.
+
+| Service | Model | Purpose | Default Port | Parallelism Mode |
 |---|---|---|---|---|
-| `moss` | MOSS-Transcribe-Diarize | stage20 说话人切分 | 60829 | tensor-parallel |
+| `moss` | MOSS-Transcribe-Diarize | stage20 speaker diarization | 60829 | tensor-parallel |
 | `qwen3asr` | Qwen3-ASR-1.7B | stage31 ASR | 59736 | data-parallel |
 | `nvvasr` | NVV-ASR | stage31 ASR | 59737 | data-parallel |
 | `whisper` | Whisper-Large-v3 | stage31 ASR | 59637 | data-parallel |
-| `canary` | Canary-Qwen-2.5B | stage31 ASR | 60829 | 单卡多实例 |
+| `canary` | Canary-Qwen-2.5B | stage31 ASR | 60829 | multiple instances per GPU |
 
-启动脚本：`scripts/vllm_servers/start_<service>_vllm.sh`。
+Startup scripts: `scripts/vllm_servers/start_<service>_vllm.sh`.
 
 > [!WARNING]
-> 默认配置中 `moss` 与 `canary` 端口相同。若同一节点需要同时运行两者，请修改其一并同步 `conf/pipeline.yaml`。
+> In the default configuration, `moss` and `canary` share the same port. If both services must run on the same node, change one of them and update `conf/pipeline.yaml` accordingly.
 
-## 手动操作
+## Manual Operations
 
 ```bash
-# 启动（含健康检查）
+# Start (includes a health check)
 bash scripts/vllm_servers/start_moss_vllm.sh start
 
-# 停止（优雅退出，超时强制 kill）
+# Stop (graceful shutdown, force kill on timeout)
 bash scripts/vllm_servers/start_moss_vllm.sh stop
 
-# 重启
+# Restart
 bash scripts/vllm_servers/start_moss_vllm.sh restart
 
-# 查看状态
+# Show status
 bash scripts/vllm_servers/start_moss_vllm.sh status
 
-# 健康检查
+# Health check
 bash scripts/vllm_servers/start_moss_vllm.sh health
 ```
 
-## 自动生命周期
+## Automatic Lifecycle
 
-`run_pipeline.sh` 对需要 vLLM 的 stage 自动管理服务：
+`run_pipeline.sh` manages the services automatically for every stage that requires vLLM:
 
 ```text
 for each stage needing vLLM:
-    start_vllm <service>      # 启动并等待 /health 就绪
-    run_stage <stage>         # launcher 从 url_list 读取 URL
-    stop_vllm <service>       # 停止服务并清理 PID / URL 文件
+    start_vllm <service>      # start the service and wait for /health to be ready
+    run_stage <stage>         # the launcher reads the URL from url_list
+    stop_vllm <service>       # stop the service and clean up PID / URL files
 
-trap cleanup_vllm EXIT        # 流水线退出时清理仍在运行的服务
+trap cleanup_vllm EXIT        # clean up services still running when the pipeline exits
 ```
 
-当前自动管理映射：
+Current automatic management mapping:
 
-| Stage | 服务 |
+| Stage | Service |
 |---|---|
 | `stage20_spkdiar` | `moss` |
 | `stage31_asr/canary` | `canary` |
@@ -77,14 +79,14 @@ trap cleanup_vllm EXIT        # 流水线退出时清理仍在运行的服务
 | `stage31_asr/qwen3asr` | `qwen3asr` |
 | `stage31_asr/nvvasr` | `nvvasr` |
 
-## 分布式 URL 发现
+## Distributed URL Discovery
 
-每台机器运行自己的 vLLM server。`start_*.sh` 会将实际地址写入按 IP 区分的文件：
+Every machine runs its own vLLM server. `start_*.sh` writes the actual address into a per-IP file:
 
 ```text
 scripts/vllm_servers/
 ├── url_list_moss/
-│   ├── 192.168.1.100       # 本机 IP 对应文件
+│   ├── 192.168.1.100       # file matching this machine's IP
 │   └── 192.168.1.101
 ├── url_list_canary/
 │   ├── 192.168.1.100
@@ -92,7 +94,7 @@ scripts/vllm_servers/
 └── ...
 ```
 
-文件内容示例：
+Example file contents (the label on the first line is written in Chinese by the startup script; only the `url:` line is parsed by the launcher):
 
 ```text
 ========================================================
@@ -103,74 +105,74 @@ port: 60829
 url: "http://192.168.1.100:60829/v1/audio/transcriptions"
 ```
 
-launcher 通过 `pipelines/core/launcher.py::_resolve_vllm_url()`：
+The launcher resolves the URL via `pipelines/core/launcher.py::_resolve_vllm_url()`:
 
-1. 根据本机 IP 定位 `url_list_{key}/{ip}`；
-2. 解析 `url:` 行获取完整服务地址；
-3. 单实例模式直接返回唯一 URL；
-4. 多实例模式（canary `port_increment=True`）按 `proc_id % len(urls)` 轮询分配，确保 worker 均匀分布。
+1. Locates `url_list_{key}/{ip}` based on the local machine IP;
+2. Parses the `url:` line to obtain the full service address;
+3. In single-instance mode, returns the sole URL directly;
+4. In multi-instance mode (canary with `port_increment=True`), assigns URLs round-robin by `proc_id % len(urls)` so that workers are evenly distributed.
 
 > [!TIP]
-> 共享存储环境下，按 IP 命名文件可避免多节点互相覆盖；停止服务时会同步清理本机 URL 文件，防止 launcher 读到过期地址。
+> On shared storage, naming files by IP prevents one node from overwriting another's entries; when a service is stopped, its URL file on the local machine is cleaned up as well, preventing the launcher from reading a stale address.
 
-## 配置参数
+## Configuration Parameters
 
-所有参数从 `conf/pipeline.yaml` 的 `vllm_servers.<name>` 读取：
+All parameters are read from `vllm_servers.<name>` in `conf/pipeline.yaml`:
 
-| 参数 | 说明 | moss | qwen3asr | nvvasr | whisper | canary |
+| Parameter | Description | moss | qwen3asr | nvvasr | whisper | canary |
 |---|---|---|---|---|---|---|
-| `conda_env` | conda 环境 | `moss_trans_90min` | `moss_trans_90min` | `moss_trans_90min` | `moss_trans_90min` | `canary-qwen-2.5b-vllm` |
-| `model_subdir` | 模型子目录 | `MOSS-Transcribe-Diarize` | `Qwen3-ASR-1.7B` | — | `whisper_large_v3` | `canary_qwen_25b` |
-| `model_path` | 模型绝对路径 | — | — | `/path/to/...` | — | — |
-| `served_model_name` | 服务模型名 | `MOSS-Transcribe-Diarize` | `Qwen/Qwen3-ASR-1.7B` | `nvv-asr` | `openai/whisper-large-v3` | `nvidia/canary-qwen-2.5b` |
-| `port` | 监听端口 | 60829 | 59736 | 59737 | 59637 | 60829 |
-| `max_model_len` | 最大序列长度 | 131072 | 4096 | 4096 | 448 | 2048 |
-| `max_num_seqs` | 最大并发序列数 | 1024 | 2048 | 2048 | 2048 | 512 |
-| `gpu_memory_utilization` | GPU 显存利用率 | 0.85 | 0.7 | 0.7 | 0.9 | 0.5 |
+| `conda_env` | conda environment | `vllm_v23` | `vllm_v23` | `vllm_v23` | `vllm_v23` | `vllm_canary` |
+| `model_subdir` | model subdirectory | `MOSS-Transcribe-Diarize` | `Qwen3-ASR-1.7B` | — | `whisper_large_v3` | `canary_qwen_25b` |
+| `model_path` | model path | — | — | `./pretrained_models/Xing-Audio-NVVASR` | — | — |
+| `served_model_name` | served model name | `MOSS-Transcribe-Diarize` | `Qwen/Qwen3-ASR-1.7B` | `nvvasr` | `openai/whisper-large-v3` | `nvidia/canary-qwen-2.5b` |
+| `port` | listening port | 60829 | 59736 | 59737 | 59637 | 60829 |
+| `max_model_len` | maximum sequence length | 131072 | 4096 | 4096 | 448 | 2048 |
+| `max_num_seqs` | maximum number of concurrent sequences | 1024 | 2048 | 2048 | 2048 | 512 |
+| `gpu_memory_utilization` | GPU memory utilization | 0.85 | 0.7 | 0.7 | 0.9 | 0.5 |
 
-`vllm_servers.common` 提供通用参数：
+`vllm_servers.common` provides the shared parameters:
 
-| 参数 | 默认值 | 说明 |
+| Parameter | Default | Description |
 |---|---|---|
-| `host` | `0.0.0.0` | 监听地址 |
-| `health_timeout` | 600 | 健康检查超时（秒） |
-| `health_interval` | 5 | 健康检查轮询间隔（秒） |
+| `host` | `0.0.0.0` | listening address |
+| `health_timeout` | 600 | health check timeout (seconds) |
+| `health_interval` | 5 | health check polling interval (seconds) |
 
-## 启动脚本行为
+## Startup Script Behavior
 
-每个 `start_*.sh` 完成：
+Each `start_*.sh` performs the following steps:
 
-1. **配置加载**：从 `pipeline.yaml` 读取对应服务参数；
-2. **conda 切换**：`source activate && conda activate ENV`；
-3. **GPU 检测**：`nvidia-smi` 查询可用 GPU；
-4. **模型校验**：确认模型路径存在；
-5. **端口查找**：从基础端口开始逐个 `+1`，找到未占用端口（最多尝试 100 个）；
-6. **进程启动**：`nohup python -m vllm.entrypoints.openai.api_server ...`；
-7. **健康检查**：轮询 `/health` 直到就绪或超时；
-8. **URL 写入**：就绪后将实际 URL 写入 `url_list_{key}/{本机IP}`；
-9. **日志管理**：日志位于 `logs/vllm_servers/<service>/`，自动清理 7 天前日志。
+1. **Configuration loading**: reads the parameters of the corresponding service from `pipeline.yaml`;
+2. **conda activation**: `source activate && conda activate ENV`;
+3. **GPU detection**: queries available GPUs via `nvidia-smi`;
+4. **Model validation**: confirms that the model path exists;
+5. **Port lookup**: probes upward from the base port, one `+1` at a time, until an unoccupied port is found (up to 100 attempts);
+6. **Process launch**: `nohup python -m vllm.entrypoints.openai.api_server ...`;
+7. **Health check**: polls `/health` until the service is ready or the timeout expires;
+8. **URL write**: once ready, writes the actual URL to `url_list_{key}/{local IP}`;
+9. **Log management**: logs live under `logs/vllm_servers/<service>/`, and logs older than 7 days are removed automatically.
 
-### MOSS 特殊处理
+### MOSS-Specific Handling
 
-MOSS 使用 tensor-parallel 模式，自动检测 GPU 数量并设置 `--tensor-parallel-size`，同时设置环境变量：
+MOSS runs in tensor-parallel mode: the script auto-detects the number of GPUs and sets `--tensor-parallel-size` accordingly, and it also exports the following environment variables:
 
 ```bash
 export VLLM_MAX_AUDIO_CLIP_FILESIZE_MB=300
 export VLLM_MAX_AUDIO_DECODE_DURATION_S=3700
 ```
 
-### Canary 单卡多实例
+### Canary: Multiple Instances per GPU
 
-Canary 支持单卡多实例（`port_increment=True`），多个实例在不同端口运行。启动脚本会探测本机已有实例并动态扩展；launcher 按 `proc_id` 轮询分配 URL。
+Canary supports multiple instances per GPU (`port_increment=True`), with several instances running on different ports. The startup script detects any instances already running on the machine and expands dynamically; the launcher assigns URLs round-robin by `proc_id`.
 
-## Worker 端调用
+## Worker-Side Invocation
 
-vLLM client 引擎通过 HTTP 调用服务：
+The vLLM client engines invoke the services over HTTP:
 
-| 引擎 | 请求端点 |
+| Engine | Request Endpoint |
 |---|---|
-| `qwen3asr` / `nvvasr` / `whisper` | `POST /v1/audio/transcriptions`（音频转写） |
-| `canary` | `POST /v1/chat/completions`（文本对话，内嵌音频） |
-| `moss` | `POST /v1/audio/transcriptions`（转写 + 说话人标注） |
+| `qwen3asr` / `nvvasr` / `whisper` | `POST /v1/audio/transcriptions` (audio transcription) |
+| `canary` | `POST /v1/chat/completions` (text chat with embedded audio) |
+| `moss` | `POST /v1/audio/transcriptions` (transcription plus speaker annotations) |
 
-请求参数见 `pipeline.yaml` 中各引擎配置（`temperature`、`timeout`、`max_workers`、`pool_*` 等）。
+See each engine's configuration in `pipeline.yaml` for request parameters (`temperature`, `timeout`, `max_workers`, `pool_*`, etc.).

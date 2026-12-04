@@ -1,201 +1,203 @@
-# Redis 任务队列设计
+# Redis Task Queue Design
 
-> 队列数据结构、Lua 原子流转、超时回收与重跑机制。
+**English** | [简体中文](redis_task_queue_zh.md)
 
-[文档索引](README.md) · [项目主页](../README.md) · [分布式执行](distributed_execution.md) · [配置参考](configuration.md)
+> Queue data structures, atomic Lua state transitions, timeout reclamation, and re-run mechanisms.
 
----
-
-## 目录
-
-- [概述](#概述)
-- [数据结构](#数据结构)
-- [原子性保证](#原子性保证)
-- [超时机制](#超时机制)
-- [重跑操作](#重跑操作)
-- [导出操作](#导出操作)
-- [全局暂停 / 恢复](#全局暂停--恢复)
-- [监控模式](#监控模式)
-- [连接管理](#连接管理)
-- [任务导入](#任务导入)
-- [邮件告警](#邮件告警)
+[Documentation Hub](README.md) · [Project Home](../README.md) · [Distributed Execution](distributed_execution.md) · [Configuration Reference](configuration.md)
 
 ---
 
-## 概述
+## Table of Contents
 
-所有 stage 通过 Redis 任务队列调度。任务由 worker 原子领取，状态在 Redis 中可见，支持多进程、多节点并行消费。
+- [Overview](#overview)
+- [Data Structures](#data-structures)
+- [Atomicity Guarantees](#atomicity-guarantees)
+- [Timeout Mechanism](#timeout-mechanism)
+- [Re-run Operations](#re-run-operations)
+- [Export Operations](#export-operations)
+- [Global Suspend / Resume](#global-suspend--resume)
+- [Monitoring Modes](#monitoring-modes)
+- [Connection Management](#connection-management)
+- [Task Import](#task-import)
+- [Email Alerts](#email-alerts)
 
-`task_name` 格式为 `${DATASET}_${redis_suffix}`，例如 `my-dataset_demucs`、`my-dataset_canary`。人声分离两个后端共享 `demucs` 后缀，强制对齐两个后端共享 `ctc` 后缀。
+---
 
-## 数据结构
+## Overview
+
+Every stage is scheduled through the Redis task queue. Workers claim tasks atomically, all state is visible in Redis, and tasks can be consumed in parallel by multiple processes across multiple nodes.
+
+`task_name` follows the format `${DATASET}_${redis_suffix}`, e.g. `my-dataset_demucs`, `my-dataset_canary`. The two source-separation backends share the `demucs` suffix, and the two forced-alignment backends share the `ctc` suffix.
+
+## Data Structures
 
 ```text
-{task_name}:queue        List    待处理任务 ID
+{task_name}:queue        List    Pending task IDs
 {task_name}:running      Hash    ID -> "timestamp|ip|pid"
-{task_name}:id2json      Hash    ID -> 完整 JSON（导入时写一次）
-{task_name}:succ         Set     成功 ID（去重）
-{task_name}:fail         Set     失败 ID（去重）
-{task_name}:fail_detail  Hash    ID -> 错误信息
-{task_name}:timeout      Set     超时 ID（去重）
-{task_name}:global_stop  String  全局停止标志
+{task_name}:id2json      Hash    ID -> full JSON (written once at import)
+{task_name}:succ         Set     Successful IDs (deduplicated)
+{task_name}:fail         Set     Failed IDs (deduplicated)
+{task_name}:fail_detail  Hash    ID -> error message
+{task_name}:timeout      Set     Timed-out IDs (deduplicated)
+{task_name}:global_stop  String  Global stop flag
 ```
 
-## 原子性保证
+## Atomicity Guarantees
 
-所有队列流转点均通过 Lua 脚本在 Redis 单线程内原子完成：
+Every queue state transition is executed atomically inside Redis's single thread via atomic Lua scripts:
 
-| # | 流转 | Lua 脚本 | 说明 |
+| # | Transition | Lua Script | Notes |
 |---|---|---|---|
-| 1 | 外部 → queue + id2json | `_SCRIPT_IMPORT` | `HSETNX` + `RPUSH`，同一 ID 不重复导入 |
-| 2 | queue → running | `_SCRIPT_GET_AND_MARK` | `RPOP` + `HSETNX` + `HGET`，无丢任务窗口 |
+| 1 | external → queue + id2json | `_SCRIPT_IMPORT` | `HSETNX` + `RPUSH`; the same ID is never imported twice |
+| 2 | queue → running | `_SCRIPT_GET_AND_MARK` | `RPOP` + `HSETNX` + `HGET`; no window where a task can be lost |
 | 3 | running → succ | `_SCRIPT_COMPLETE_SUCC` | `HDEL` + `SADD` |
 | 4 | running → fail + detail | `_SCRIPT_COMPLETE_FAIL` | `HDEL` + `SADD` + `HSET` |
-| 5 | running → timeout | `_SCRIPT_SCAN_TIMEOUT` | `HSCAN` + `HDEL` + `SADD`，分批渐进扫描 |
-| 6 | timeout → queue | `_SCRIPT_REQUEUE` | `SPOP` + `RPUSH`，分批 |
-| 7 | fail → queue | `_SCRIPT_REQUEUE` | `SPOP` + `RPUSH`，分批 |
-| 8 | succ → queue | `_SCRIPT_REQUEUE` | `SPOP` + `RPUSH`，分批 |
+| 5 | running → timeout | `_SCRIPT_SCAN_TIMEOUT` | `HSCAN` + `HDEL` + `SADD`; batched, incremental scanning |
+| 6 | timeout → queue | `_SCRIPT_REQUEUE` | `SPOP` + `RPUSH`; batched |
+| 7 | fail → queue | `_SCRIPT_REQUEUE` | `SPOP` + `RPUSH`; batched |
+| 8 | succ → queue | `_SCRIPT_REQUEUE` | `SPOP` + `RPUSH`; batched |
 
-### 取任务原子脚本
+### Atomic Task-Fetch Script
 
 ```lua
 -- _SCRIPT_GET_AND_MARK
-local id = redis.call('RPOP', KEYS[1])                 -- 从队列弹出 ID
-if not id then return {0} end                          -- 队列为空
+local id = redis.call('RPOP', KEYS[1])                 -- pop an ID off the queue
+if not id then return {0} end                          -- queue is empty
 local meta = ARGV[1]..'|'..ARGV[2]..'|'..ARGV[3]       -- timestamp|ip|pid
-local ok = redis.call('HSETNX', KEYS[2], id, meta)     -- 原子标记运行中
-if ok == 0 then return {2, id} end                     -- 重复任务，丢弃
-local body = redis.call('HGET', KEYS[3], id)           -- 取回完整 JSON
-return {1, id, body}                                   -- 正常获取
+local ok = redis.call('HSETNX', KEYS[2], id, meta)     -- atomically mark as running
+if ok == 0 then return {2, id} end                     -- duplicate task, discard
+local body = redis.call('HGET', KEYS[3], id)           -- fetch the full JSON
+return {1, id, body}                                   -- successfully fetched
 ```
 
-返回值：
+Return values:
 
-| 返回 | 含义 |
+| Return | Meaning |
 |---|---|
-| `{0}` | 队列为空 |
-| `{2, id}` | 重复任务（已在 running 中），丢弃 |
-| `{1, id, body}` | 成功获取 |
+| `{0}` | Queue is empty |
+| `{2, id}` | Duplicate task (already in running), discarded |
+| `{1, id, body}` | Successfully fetched |
 
-## 超时机制
+## Timeout Mechanism
 
-任务超过 `task.max_run_sec` 秒未完成会被超时扫描迁移：
+Any task that stays unfinished for more than `task.max_run_sec` seconds is moved out by the timeout scan:
 
-1. `scan_all_timeout_tasks()` 使用 `HSCAN` 分批扫描 running hash，对超阈值任务执行 `HDEL` + `SADD(timeout)`；
-2. 超时任务进入 timeout set，需手动 `retry_timeout` 重新入队；
-3. **运行期间不续期**：处理超长音频时请调大 `max_run_sec`（默认 3600s）。
+1. `scan_all_timeout_tasks()` scans the running hash in batches with `HSCAN` and applies `HDEL` + `SADD(timeout)` to every task past the threshold;
+2. Timed-out tasks land in the timeout set and must be re-queued manually via `retry_timeout`;
+3. **No renewal while running**: raise `max_run_sec` (default 3600s) when processing very long audio.
 
 ```bash
-# 常驻超时巡检（每 60s 一次，Ctrl+C 终止）
+# Resident timeout sweep (every 60s, Ctrl+C to stop)
 python -m pipelines.cli redis --task_name X --mode timeout_scan
 
-# 重跑所有超时任务
+# Re-run all timed-out tasks
 python -m pipelines.cli redis --task_name X --mode retry_timeout
 ```
 
-## 重跑操作
+## Re-run Operations
 
-| 模式 | 说明 |
+| Mode | Description |
 |---|---|
-| `retry_timeout` | 重跑超时任务 |
-| `retry_fail` | 重跑失败任务，同时清除 `fail_detail` |
-| `retry_success` | 重跑成功任务（用于重新处理修改后的数据） |
+| `retry_timeout` | Re-run timed-out tasks |
+| `retry_fail` | Re-run failed tasks, also clears `fail_detail` |
+| `retry_success` | Re-run successful tasks (for reprocessing modified data) |
 
 ```bash
 python -m pipelines.cli redis --task_name <DATASET_STEP> --mode retry_fail
 python -m pipelines.cli redis --task_name <DATASET_STEP> --mode retry_success
 ```
 
-重跑采用分批 `SPOP` + `RPUSH`，避免一次性加载过多 ID 到内存。
+Re-runs use batched `SPOP` + `RPUSH` to avoid loading too many IDs into memory at once.
 
-## 导出操作
+## Export Operations
 
-| 模式 | 输出格式 |
+| Mode | Output Format |
 |---|---|
-| `export_succ` | 原始 JSON，每行一条 |
-| `export_fail` | `{原始JSON}\|ERROR:{错误信息}` |
+| `export_succ` | Original JSON, one task per line |
+| `export_fail` | `{original JSON}\|ERROR:{error message}` |
 
 ```bash
 python -m pipelines.cli redis --task_name <DATASET_STEP> --mode export_succ --out_jsonl succ.jsonl
 python -m pipelines.cli redis --task_name <DATASET_STEP> --mode export_fail --out_jsonl fail.jsonl
 ```
 
-导出通过 `SMEMBERS` 获取 ID 后，分批 `HGET(id2json)` 取回完整 JSON。
+Export first fetches the IDs with `SMEMBERS`, then retrieves the full JSON in batches with `HGET(id2json)`.
 
-## 全局暂停 / 恢复
+## Global Suspend / Resume
 
 ```bash
-# 全局暂停（所有 worker 检测到后退出）
+# Globally suspend (all workers exit once they detect the flag)
 python -m pipelines.cli redis --task_name <DATASET_STEP> --mode stop
 
-# 恢复（清除停止标志）
+# Resume (clears the stop flag)
 python -m pipelines.cli redis --task_name <DATASET_STEP> --mode continue
 ```
 
 > [!NOTE]
-> `stop` 设置的是全局停止标志，不是立即 kill。Worker 在下一个状态检查点退出，正在处理的任务会先完成或被超时机制回收。
+> `stop` sets the global stop flag; it does not kill workers on the spot. Workers exit at the next status checkpoint, and tasks already in progress either run to completion or are reclaimed by the timeout mechanism.
 
-## 监控模式
+## Monitoring Modes
 
 ### print_overview
 
-打印各队列统计与采样：
+Prints per-queue statistics and samples (the CLI prints the labels in Simplified Chinese; translated here for readability):
 
 ```text
-[1] 待处理队列 | 最新最多 N 条
-[2] 运行中任务 Hash | 最多 N 条（无序）
-[3] 成功集合 | 随机最多 N 条
-[4] 失败集合 | 随机最多 N 条（含错误详情）
-[5] 超时集合 | 随机最多 N 条
-【任务统计汇总】
-待处理队列: N
-运行中任务: N
-成功任务:   N
-失败任务:   N
-超时任务:   N
+[1] Pending queue | the latest up to N entries
+[2] Running-task hash | up to N entries (unordered)
+[3] Success set | up to N random entries
+[4] Fail set | up to N random entries (with error details)
+[5] Timeout set | up to N random entries
+[Task Statistics Summary]
+Pending queue: N
+Running tasks: N
+Succeeded:     N
+Failed:        N
+Timed out:     N
 ```
 
-`--num_select` 控制每类采样条数（默认 5）。
+`--num_select` controls how many entries are sampled per category (default 5).
 
 ### monitor_rtf
 
-持续监控 RTF（Real Time Factor）：
+Continuously monitors the RTF (Real-Time Factor):
 
 ```text
-RTF = 实际运行时长 / 累计处理音频时长
+RTF = actual runtime / cumulative duration of processed audio
 ```
 
-每 10s 扫描 succ set，与基线做差集累计 `duration`。Ctrl+C 终止。
+The succ set is scanned every 10s, and the `duration` of the difference set against the baseline is accumulated. Stop with Ctrl+C.
 
 ### clear_task / scan_key
 
 ```bash
-# 清理指定 task_name 的全部 Redis 键（慎用）
+# Delete all Redis keys for the given task_name (use with caution)
 python -m pipelines.cli redis --task_name <DATASET_STEP> --mode clear_task
 
-# 扫描匹配的 key
+# Scan matching keys
 python -m pipelines.cli redis --task_name <DATASET_STEP> --mode scan_key
 ```
 
 > [!WARNING]
-> `clear_task` 会删除该任务的全部队列与状态数据，无法恢复。执行前请确认已导出需要保留的失败样本。
+> `clear_task` deletes every queue and state record belonging to the task, and this cannot be undone. Before running it, confirm that any failed samples worth keeping have already been exported.
 
-## 连接管理
+## Connection Management
 
-- **连接池**：`redis.ConnectionPool`，配置项见 `pipeline.yaml` 的 `redis.connect_conf`；
-- **最大连接数**：`max_connections`（默认 600）；
-- **重建**：`rebuild_pool()` 解决全池僵死连接；
-- **健康检测**：`get_valid_redis_client()` 通过 `PING` 验证，带重试退避。
+- **Connection pool**: `redis.ConnectionPool`; its options live under `redis.connect_conf` in `pipeline.yaml`.
+- **Maximum connections**: `max_connections` (default 600).
+- **Pool rebuild**: `rebuild_pool()` recovers the pool when every connection has gone dead.
+- **Health check**: `get_valid_redis_client()` validates connections with `PING`, retrying with backoff.
 
-## 任务导入
+## Task Import
 
-`import_tasks_to_redis()` 幂等导入：
+`import_tasks_to_redis()` performs an idempotent import:
 
-1. 客户端预解析 JSON 提取 `id` 字段；
-2. 通过 Lua 脚本原子执行 `HSETNX(id2json) + RPUSH(queue)`；
-3. 同一 ID 不会被重复导入（`HSETNX` 返回 0 时跳过 `RPUSH`）；
-4. pipeline 批量大小：`redis.batch_pipe`（默认 1000）；
-5. 导入完成后自动清除全局停止标志。
+1. The client pre-parses each JSON document to extract the `id` field;
+2. `HSETNX(id2json) + RPUSH(queue)` is applied atomically through an atomic Lua script;
+3. The same ID is never imported twice (`RPUSH` is skipped when `HSETNX` returns 0);
+4. Pipeline batch size: `redis.batch_pipe` (default 1000);
+5. The global stop flag is cleared automatically once the import finishes.
 
 ```bash
 python -m pipelines.cli redis \
@@ -203,14 +205,14 @@ python -m pipelines.cli redis \
     --audio_list_path /path/to/list.jsonl
 ```
 
-## 邮件告警
+## Email Alerts
 
-Worker 异常时自动发送邮件告警（由 `alert_mail.*` 控制）：
+An email alert is sent automatically whenever a worker hits an exception (controlled by `alert_mail.*`):
 
-| 触发场景 | 说明 |
+| Trigger | Description |
 |---|---|
-| 子进程崩溃 | `ProcessPoolExecutor` future 异常 |
-| 取任务异常 | Redis `eval` 失败 |
-| `atomic_complete` 失败 | Redis 写入失败 |
+| Worker subprocess crash | A `ProcessPoolExecutor` future raises an exception |
+| Task-fetch failure | The Redis `eval` call fails |
+| `atomic_complete` failure | A Redis write fails |
 
-告警内容包含节点 IP、PID 与完整 traceback。发送失败仅记录日志，不影响主流程。
+Each alert carries the node IP, the PID, and the full traceback. A failed send is only logged and never affects the main flow.

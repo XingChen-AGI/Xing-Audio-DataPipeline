@@ -116,7 +116,7 @@ _ENGINE_RUN: list[dict[str, Any]] = [
         "section_key": "nvvasr",
         "argv_extra": ["--server_url", "http://srv"],
         "section": {
-            "model_name": "nvv-asr",
+            "model_name": "nvvasr",
             "sample_rate": 16000,
             "max_workers": 16,
             "timeout": 600,
@@ -127,7 +127,7 @@ _ENGINE_RUN: list[dict[str, Any]] = [
         },
         "assert_pairs": [
             ("server_url", "http://srv"),
-            ("model_name", "nvv-asr"),
+            ("model_name", "nvvasr"),
             ("temperature", 0.0),
             ("min_seg_duration", 0.5),
         ],

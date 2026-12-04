@@ -4,7 +4,7 @@
 
 ## 前置条件
 
-1. Doris 集群已启动（参考 `docs/doris_install_guide.md`）
+1. Doris 集群已启动（参考 `docs/doris_install_guide_zh.md`）
 2. `speech_data.audio_segments` 表已创建：
 
 ```bash

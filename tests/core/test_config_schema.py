@@ -281,7 +281,7 @@ class TestQwen3ASRConfigDefaults:
 class TestNvvasrConfigDefaults:
     def test_defaults(self):
         cfg = NvvasrConfig()
-        assert cfg.model_name == "nvv-asr"
+        assert cfg.model_name == "nvvasr"
         assert cfg.temperature == 0.0
         assert cfg.max_retries == 3
 

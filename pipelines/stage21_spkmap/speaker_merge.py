@@ -277,7 +277,7 @@ def speaker_arrange(
     min_embed_duration_sec: int = 15,
     embed_batch_size: int = 1,
     min_speaker_duration_sec: float = 0.5,
-    thresh_inner: float = 0.95,
+    thresh_inner: float = 1000,
     thresh_inter: float = 0.6,
 ) -> dict[str, dict[str, int]]:
     """对切分后的音频段进行说话人全局编号。

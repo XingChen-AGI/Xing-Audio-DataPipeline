@@ -1,11 +1,13 @@
 # Xing-Audio-DataPipeline
 
 [![Python](https://img.shields.io/badge/Python-3.7%2C%203.12-blue.svg)](https://www.python.org/)
-[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Redis](https://img.shields.io/badge/Redis-Required-red.svg)](https://redis.io/)
 
+**[English](README.md)** | 简体中文
+
 面向**大规模多说话人语音语料**的分布式清洗与标注管线。
-输入原始长音频（播客、访谈、视频、方言录音等），输出**按说话人切分、带时间戳、带多维质量指标、可直接用于训练**的语音片段集，并支持 Doris 入库。全流程按阶段拆开，每个阶段是一个独立的模块。
+输入原始长音频（播客、访谈、视频、方言录音等），输出**按说话人切分、带时间戳、带多维质量指标、可直接用于训练**的语音片段集，并支持 Doris 入库。
 
 ## 📖 目录
 
@@ -15,18 +17,20 @@
 - [快速使用](#-快速使用)
   - [1. 环境配置](#1-环境配置)
   - [2. 模型下载](#2-模型下载)
+  - [3. 运行 Demo](#3-运行demo)
 - [跑起来](#-跑起来)
-  - [1. 配置修改](#1-配置修改)
-  - [2. 生成任务列表 + 全量导入 Redis（单节点）](#2-生成任务列表--全量导入-redis单节点)
-  - [3. 分阶段执行（分布式）](#3-分阶段执行分布式)
-  - [4. 查看进度 / 管理任务队列](#4-查看进度--管理任务队列)
-  - [5. 跑后统计（单节点）](#5-跑后统计单节点)
+  - [1. 配置](#1-配置)
+  - [2. 生成任务列表 + 全量导入 Redis](#2-生成任务列表--全量导入-redis单节点)
+  - [3. 分阶段执行](#3-分阶段执行分布式)
+  - [4. 查看进度 / 管理任务](#4-查看进度--管理任务)
+  - [5. 统计](#5-统计单节点)
   - [6. 数据入库（Doris，独立于流水线）](#6-数据入库doris独立于流水线)
 - [开发](#-开发)
   - [单元测试](#单元测试)
   - [增加新环节](#增加新环节)
   - [核心环节升级评估](#-核心环节升级评估)
 - [文档中心](#-文档中心)
+- [引用](#-引用)
 - [致谢](#-致谢)
 - [许可](#-许可)
 
@@ -36,7 +40,7 @@
 
 ### 介绍
 
-本管线旨在解决大规模语音数据处理的痛点。全流程按阶段拆开，每个阶段是一个独立的进程组，可以单独重跑、单独扩容，支持任务分布式执行，任务集中管理。
+Xing-Audio-DataPipeline采用任务集中管理与分布式执行，各功能模块解耦、可独立部署运行，具备良好扩展性。可灵活新增处理步骤，开发人员可快速定制开发。
 
 <details>
 <summary><b>查看 Stage 流转树状图</b></summary>
@@ -45,7 +49,7 @@
 
 ```mermaid
 graph TD
-    A[stag00_list<br>生成音频列表] --> B[stage10_demucs/stage10_bytesep<br>人声分离]
+    A[stage00_list<br>生成音频列表] --> B[stage10_demucs/stage10_bytesep<br>人声分离]
     B --> C[stage11_resample_vad<br>重采样与vad 可选]
     C --> D[stage20_spkdiar<br>说话人分割]
     D --> E[stage21_spkmap<br>全局说话人标签映射]
@@ -72,16 +76,16 @@ graph TD
 
 ### 架构
 
-架构分两部分：**任务集中管理**（单节点）与 **任务分布式执行**（多工作节点）。更多参考 [文档](docs/architecture.md)。
+架构分两部分：**任务集中管理**（单节点）与 **任务分布式执行**（多工作节点）。更多参考 [文档](docs/architecture_zh.md)。
 
 - **Redis 负责任务集中管理**：任务在待处理队列、运行中队列、成功队列、失败队列、超时队列等五个队列中流转，支持导入/导出、超时扫描、超时重试、失败重试、停止任务、继续任务等操作。
-- **Worker 节点负责执行**：每个工作节点执行数据清洗任务，从 Redis 中主动拉取任务，主动推送任务状态与报错信息。
+- **Worker 节点负责执行**：每个 Worker 节点执行数据清洗任务，从 Redis 中主动拉取任务，主动推送任务状态与报错信息。
 
 ![架构图](docs/images/architecture.png)
 
 ---
 
-## 🛠️ 快速使用
+## 🛠 快速使用
 
 ### 1. 环境配置
 
@@ -92,6 +96,12 @@ git clone --recursive https://github.com/XingChen-AGI/Xing-Audio-DataPipeline.gi
 cd Xing-Audio-DataPipeline
 # 如果由于网络问题导致 submodule 克隆失败，请重复执行以下命令直至成功
 git submodule update --init --recursive
+```
+
+**复制配置文件**
+
+```
+cp conf/pipeline.yaml.example conf/pipeline.yaml
 ```
 
 **Conda 环境安装**
@@ -144,22 +154,31 @@ bash scripts/download_pretrained_models.sh
 bash scripts/download_pretrained_models.sh bytesep campplus
 ```
 
-> ⚠️ **默认会下载全部模型，其中包含仅限研究 / 非商用许可的权重**（如 `htdemucs`、`voxblink2_samresnet100_ft`、`mms_fa`）。下载前请确认各模型自己的许可，`third_party/` 下的上游仓库许可见其各自 LICENSE 文件。完整清单与许可证矩阵见 `docs/models.md`。
->
-> `Xing-Audio-DialectASR` 与 `NVV-ASR` 的模型权重**不随仓库分发**，也不在下载脚本中，需按 `docs/models.md` 自行获取并放置。
+> ⚠️ **默认会下载全部模型，其中包含仅限研究 / 非商用许可的权重**（如 `htdemucs`、`voxblink2_samresnet100_ft`、`mms_fa`）。下载前请确认各模型自己的许可，`third_party/` 下的上游仓库许可见其各自 LICENSE 文件。完整模型清单见 [docs/models_zh.md](docs/models_zh.md)。
+
+### 3. 运行Demo
+
+```bash
+# 使用测试音频进行快速尝试
+# 生成任务列表 + 全量导入 Redis
+bash scripts/run_task_manager.sh \
+    --dataset testdata \
+    --search_roots "$PWD/tests/assest/audio" 
+
+# 执行数据清洗与标注
+bash scripts/run_pipeline.sh --dataset testdata
+
+```
 
 ---
 
 ## 🚀 跑起来
 
-流水线分两步：
+Xing-Audio-DataPipeline 数据管线采用任务管理与任务执行分离的策略。任务管理参考 scripts/run_task_manager.sh，任务执行参考 scripts/run_pipeline.sh
 
-1. **先由 `run_task_manager.sh`** 在单节点上生成任务列表并导入 Redis；
-2. **再由 `run_pipeline.sh`** 在每个工作节点触发各 stage 消费队列。
+### 1. 配置
 
-### 1. 配置修改
-
-> 📖 完整配置项、环境变量覆盖与调优建议见 [docs/configuration.md](docs/configuration.md)。
+> 📖 完整配置项、环境变量覆盖与调优建议见 [docs/configuration_zh.md](docs/configuration_zh.md)。
 
 修改数据集的路径配置：
 
@@ -195,7 +214,7 @@ bash scripts/run_task_manager.sh \
 | 参数                | 说明                                                                    |
 | ------------------- | ----------------------------------------------------------------------- |
 | `--dataset`         | 数据集名称（必填），用于自动构造 `REDIS_TASK_NAME = ${DATASET}_${step}` |
-| `--search_roots`    | stage00 音频搜索根目录，空格分隔；`--skip_stage00` 时可不传             |
+| `--search_roots`    | 音频搜索根目录，空格分隔；`--skip_stage00` 时可不传             |
 | `--audio_list_path` | 输出 JSONL 路径；默认从 YAML 读取或 `${output_base}/${dataset}.jsonl`   |
 | `--skip_stage00`    | 跳过 stage00 扫描，已有 list 时使用                                     |
 | `--asr_engines`     | 启用的 ASR 引擎，逗号分隔；默认读 `pipeline.yaml:run.asr_engines`       |
@@ -219,7 +238,7 @@ bash scripts/run_pipeline.sh --dataset my-dataset \
 | `--start_step` | 起始步骤（默认 `stage10_demucs`） |
 | `--stop_step`  | 结束步骤（默认 `stage60_merge`）  |
 
-> 📖 分布式执行机制的详细说明（编排流程、Stage 注册与触发、Launcher、Worker 循环、vLLM 服务生命周期等）参见 [docs/distributed_execution.md](docs/distributed_execution.md)。
+> 📖 分布式执行机制的详细说明（编排流程、Stage 注册与触发、Launcher、Worker 循环、vLLM 服务生命周期等）参见 [docs/distributed_execution_zh.md](docs/distributed_execution_zh.md)。
 
 <details>
 <summary><b>单跑某个 stage（不通过 run_pipeline.sh 编排）</b></summary>
@@ -233,24 +252,34 @@ python -m pipelines.cli run-stage stage31_asr/whisper --dataset my-dataset
 
 </details>
 
-### 4. 查看进度 / 管理任务队列
+### 4. 查看进度 / 管理任务
 
-> 📖 队列结构、Lua 原子流转、超时回收与重跑机制见 [docs/redis_task_queue.md](docs/redis_task_queue.md)。
+> 📖 队列结构、Lua 原子流转、超时回收与重跑机制见 [docs/redis_task_queue_zh.md](docs/redis_task_queue_zh.md)。
 
 ```bash
+# 任务总览
 python -m pipelines.cli redis --task_name <DATASET_STEP> --mode print_overview
-python -m pipelines.cli redis --task_name <DATASET_STEP> --mode retry_fail
+
+# 失败重试
+python -m pipelines.cli redis --task_name <DATASET_STEP> --mode retry_fail 
+
+# 失败导出
 python -m pipelines.cli redis --task_name <DATASET_STEP> --mode export_fail --out_jsonl fail.jsonl
-python -m pipelines.cli redis --task_name <DATASET_STEP> --mode stop       # 全局暂停
-python -m pipelines.cli redis --task_name <DATASET_STEP> --mode continue   # 继续
+
+# 全局暂停任务
+python -m pipelines.cli redis --task_name <DATASET_STEP> --mode stop    
+
+# 继续
+python -m pipelines.cli redis --task_name <DATASET_STEP> --mode continue
+
+# 超时扫描
 python -m pipelines.cli redis --task_name <DATASET_STEP> --mode timeout_scan
-python -m pipelines.cli redis --task_name <DATASET_STEP> --mode retry_timeout
+
+#超时重试
+python -m pipelines.cli redis --task_name <DATASET_STEP> --mode retry_timeout 
 ```
 
-> 💡 `--mode` 支持：`import / print_overview / stop / continue / timeout_scan / retry_timeout / retry_fail / export_succ / export_fail / clear_task / scan_key`
-> 等。
-
-### 5. 跑后统计（单节点）
+### 5. 统计（单节点）
 
 ```bash
 bash scripts/run_stat.sh --dataset my-dataset
@@ -262,9 +291,9 @@ bash scripts/run_stat.sh --dataset my-dataset --stat_only dnsmos
 
 ### 6. 数据入库（Doris，独立于流水线）
 
-> 📖 Stream Load 入库流程、配置项与字段映射见 [docs/doris_sink.md](docs/doris_sink.md)。
+> 📖 Stream Load 入库流程、配置项与字段映射见 [docs/doris_sink_zh.md](docs/doris_sink_zh.md)。
 
-依赖 `stage60_merge` 输出。不走 Redis 队列，可离线执行：
+依赖 `stage60_merge` 输出。与管线解耦，可独立运行。
 
 ```bash
 bash scripts/run_sink.sh --dataset my-dataset
@@ -273,7 +302,7 @@ bash scripts/run_sink.sh --merge_dir /path/to/stage60_merge
 ```
 
 > ⚠️ **前置条件**：Doris 集群已就绪（参考
-> [docs/doris_install_guide.md](docs/doris_install_guide.md)）、`speech_data.audio_segments` 表已建（执行
+> [docs/doris_install_guide_zh.md](docs/doris_install_guide_zh.md)）、`speech_data.audio_segments` 表已建（执行
 > `sink_db/doris/schema.sql`）、`conf/sink_db/doris.yaml` 已填写连接信息。
 
 ---
@@ -283,7 +312,7 @@ bash scripts/run_sink.sh --merge_dir /path/to/stage60_merge
 ### 单元测试
 
 ```bash
-# 列出所有 stage 与 stat 元数据
+# 列出所有 stage
 python -m pipelines.cli list-stages
 
 # 语法检查
@@ -308,7 +337,7 @@ bash scripts/run_pytest.sh tests/stage41_dnsmos     # 单模块
 4. 路径参数一律用 `{raw_dir}` `{output_base}` 等占位符，不要写死；
 5. 如需加入统计脚本，在 `STATS` 注册表里新增 `StatSpec`。
 
-更详细说明请参考 [docs/development_guide.md](docs/development_guide.md)。
+更详细说明请参考 [docs/development_guide_zh.md](docs/development_guide_zh.md)。
 
 ### 📊 核心环节升级评估
 
@@ -323,7 +352,26 @@ cd benchmark/asr && bash run_benchmark.sh
 
 ## 📚 文档中心
 
-完整文档索引、阅读路径与入口脚本速查见 [docs/README.md](docs/README.md)。
+完整文档索引、阅读路径与入口脚本速查见 [docs/README_zh.md](docs/README_zh.md)。
+
+---
+
+## 📝 引用
+
+如果您在研究中使用了 Xing-Audio 数据处理管线或数据集，请引用本技术报告，并致谢您所使用的具体资源。
+
+<!-- TODO: 技术报告正式发布后，将 XXXX.XXXXX 替换为 arXiv 编号。 -->
+```bibtex
+@misc{xingaudio2026datapipeline,
+  title         = {Xing-Audio-DataPipeline: A Distributed Cleaning and Annotation Pipeline for Large-Scale Multi-Speaker Speech Corpora},
+  author        = {{Xing-Audio Team}},
+  year          = {2026},
+  eprint        = {XXXX.XXXXX},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.CL},
+  url           = {https://arxiv.org/abs/XXXX.XXXXX}
+}
+```
 
 ---
 
@@ -349,8 +397,5 @@ cd benchmark/asr && bash run_benchmark.sh
 
 ## 📄 许可
 
-- 本仓库自有代码为 **MIT**，见 [LICENSE](LICENSE)。
-- `third_party/` 下是上游项目代码副本，版权归原作者，各自许可见其目录下的
-  LICENSE 文件。**分发时请一并保留那些 LICENSE 文件。**
-- 模型权重不随仓库分发（包括 `Xing-Audio-DialectASR` 与 `NVV-ASR` 权重），请自行下载并遵守各自许可——多数
-  模型权重仅限研究用途。完整模型清单、下载链接、保存路径与许可证矩阵见 [docs/models.md](docs/models.md)。
+- 本仓库核心代码开源，遵守 **Apache 2** 许可，见 [LICENSE](LICENSE)。若用于端到端商业用途，用户须将非商用第三方模块替换为可商用模块，并承担相应责任。
+- 模型权重不随 git 仓库分发，请遵守各自许可——部分模型权重仅限研究用途。

@@ -280,7 +280,7 @@ def adjust_segments_with_silence(
     rms_percentile_max: float = 95.0,
     min_silence_ms: float = 50.0,
     max_silence_ms: float = 150.0,
-    search_range_ms: float = 1000.0,
+    search_range_ms: float = 200.0,
     threshold_ratio: float = 0.10,
 ) -> list[dict]:
     """同 adjust_segments_with_silence，但仅对单说话人 segment 做首尾静音调整。

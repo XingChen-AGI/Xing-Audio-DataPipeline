@@ -36,6 +36,11 @@ mapfile -t _cfg < <(read_yaml)
 CONDA_ACTIVATE_SCRIPT="${_cfg[0]}"
 CONDA_ENV_NAME="${_cfg[1]}"
 MODEL_PATH="${_cfg[2]}"
+
+# 相对路径按项目根目录解析，与其他 vLLM 服务脚本一致
+if [[ "$MODEL_PATH" != /* ]]; then
+    MODEL_PATH="${PROJECT_ROOT}/${MODEL_PATH}"
+fi
 SERVED_MODEL_NAME="${_cfg[3]}"
 PORT="${_cfg[4]}"
 MAX_MODEL_LEN="${_cfg[5]}"
