@@ -1,0 +1,12 @@
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "5fd6603fb835d873d4b6b348c7a89cc44cc8efaf",
+  "prompts": {},
+  "humans": {
+    "h_b0e77b1a5b50eb": {
+      "author": "Xing-Audio <songyd@chinatelecom.cn>"
+    }
+  }
+}
