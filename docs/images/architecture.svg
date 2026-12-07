@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="766" viewBox="0 0 1200 766" role="img" aria-labelledby="title desc">
+<title id="title">Xing-Audio-DataPipeline system architecture</title><desc id="desc">Redis centrally manages five task states for each dataset and stage. Workers pull tasks, report status, and write artifacts. The optional Doris sink consumes merged output.</desc>
+<defs>
+<marker id="arrow-grey" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0 0 L8 4 L0 8 Z" fill="#506577"/></marker>
+<marker id="arrow-blue" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0 0 L8 4 L0 8 Z" fill="#326D9B"/></marker>
+<marker id="arrow-green" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0 0 L8 4 L0 8 Z" fill="#246D58"/></marker>
+<marker id="arrow-orange" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0 0 L8 4 L0 8 Z" fill="#A26527"/></marker>
+<marker id="arrow-purple" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth"><path d="M0 0 L8 4 L0 8 Z" fill="#69518D"/></marker>
+</defs>
+<rect width="1200" height="766" fill="#FFFFFF"/>
+<text x="28" y="37" font-family="Arial, Helvetica, sans-serif" font-size="25" font-weight="700" fill="#17364D" text-anchor="start">Xing-Audio-DataPipeline: System Architecture</text>
+<rect x="390" y="53" width="420" height="48" rx="8" fill="#F4F6F8" stroke="#C5D0D8" stroke-width="1.5"/>
+<text x="600.0" y="83.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="600" fill="#17364D" text-anchor="middle">Audio inventory / Task initialization</text>
+<path d="M600 101 V124" fill="none" stroke="#506577" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-grey)"/>
+<rect x="26" y="125" width="1148" height="240" rx="12" fill="#EDF5FC" stroke="#8DB3D1" stroke-width="1.5"/>
+<text x="48" y="153" font-family="Arial, Helvetica, sans-serif" font-size="23" font-weight="700" fill="#326D9B" text-anchor="start">Centralized Task Management (Redis)</text>
+<text x="48" y="175" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="400" fill="#506577" text-anchor="start">Task namespace: dataset × stage</text>
+<rect x="85" y="238" width="184" height="54" rx="8" fill="#FFFFFF" stroke="#8DB3D1" stroke-width="1.5"/>
+<text x="177.0" y="271.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="600" fill="#326D9B" text-anchor="middle">ToDo</text>
+<rect x="353" y="238" width="184" height="54" rx="8" fill="#FFFFFF" stroke="#8DB3D1" stroke-width="1.5"/>
+<text x="445.0" y="271.0" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="600" fill="#326D9B" text-anchor="middle">Running</text>
+<path d="M269 265 H351" fill="none" stroke="#326D9B" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-blue)"/>
+<text x="311" y="251" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="400" fill="#326D9B" text-anchor="middle">claim</text>
+<rect x="830" y="194" width="270" height="39" rx="8" fill="#FFF2DF" stroke="#E4BC88" stroke-width="1.5"/>
+<text x="965.0" y="219.5" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="600" fill="#A26527" text-anchor="middle">Timed-out</text>
+<rect x="830" y="246" width="270" height="39" rx="8" fill="#FBECEC" stroke="#D4A0A0" stroke-width="1.5"/>
+<text x="965.0" y="271.5" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="600" fill="#9B4141" text-anchor="middle">Failed</text>
+<rect x="830" y="298" width="270" height="39" rx="8" fill="#EAF5EF" stroke="#8BB9A5" stroke-width="1.5"/>
+<text x="965.0" y="323.5" font-family="Arial, Helvetica, sans-serif" font-size="18" font-weight="600" fill="#246D58" text-anchor="middle">Succeeded</text>
+<path d="M537 265 H670 V213.5 H828" fill="none" stroke="#506577" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-grey)"/>
+<path d="M670 265.5 H828" fill="none" stroke="#506577" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-grey)"/>
+<path d="M670 265 V317.5 H828" fill="none" stroke="#506577" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-grey)"/>
+<text x="682" y="204" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="400" fill="#506577" text-anchor="start">timeout scan</text>
+<text x="685" y="255" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="400" fill="#506577" text-anchor="start">error</text>
+<text x="685" y="308" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="400" fill="#506577" text-anchor="start">completion</text>
+<path d="M1100 213.5 H1129 V182 H177 V236" fill="none" stroke="#A26527" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-orange)" stroke-dasharray="7 5"/>
+<path d="M1100 265.5 H1129 V213.5" fill="none" stroke="#A26527" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="7 5"/>
+<rect x="566" y="167" width="108" height="28" rx="3" fill="#EDF5FC" stroke="none" stroke-width="1.5"/>
+<text x="620" y="187" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="600" fill="#A26527" text-anchor="middle">Retry / requeue</text>
+<text x="48" y="347" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="600" fill="#326D9B" text-anchor="start">Lua atomic state transitions  ·  Timeout detection  ·  Pause / resume</text>
+<rect x="26" y="383" width="1148" height="49" rx="7" fill="#F4F6F8" stroke="#C5D0D8" stroke-width="1.5"/>
+<path d="M56 416 V396" fill="none" stroke="#326D9B" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-blue)"/>
+<text x="75" y="414" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="600" fill="#326D9B" text-anchor="start">Pull request</text>
+<path d="M316 396 V416" fill="none" stroke="#246D58" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-green)"/>
+<text x="335" y="414" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="600" fill="#246D58" text-anchor="start">Task payload</text>
+<path d="M574 416 V396" fill="none" stroke="#506577" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-grey)"/>
+<text x="593" y="414" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="600" fill="#506577" text-anchor="start">Status / error report</text>
+<text x="1146" y="414" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="600" fill="#17364D" text-anchor="end">Worker-initiated</text>
+<path d="M550 382 V366" fill="none" stroke="#326D9B" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-blue)"/>
+<path d="M600 366 V382" fill="none" stroke="#246D58" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-green)"/>
+<path d="M650 382 V366" fill="none" stroke="#506577" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-grey)"/>
+<rect x="26" y="448" width="1148" height="170" rx="12" fill="#EAF5EF" stroke="#8BB9A5" stroke-width="1.5"/>
+<text x="48" y="476" font-family="Arial, Helvetica, sans-serif" font-size="23" font-weight="700" fill="#246D58" text-anchor="start">Distributed Execution</text>
+<text x="1150" y="476" font-family="Arial, Helvetica, sans-serif" font-size="17" font-weight="600" fill="#246D58" text-anchor="end">Horizontal scaling</text>
+<path d="M296 494 V433" fill="none" stroke="#326D9B" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-blue)"/>
+<path d="M320 433 V494" fill="none" stroke="#246D58" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-green)"/>
+<path d="M344 494 V433" fill="none" stroke="#506577" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-grey)"/>
+<rect x="55" y="495" width="334" height="62" rx="8" fill="#FFFFFF" stroke="#8BB9A5" stroke-width="1.5"/>
+<text x="222.0" y="523.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="600" fill="#246D58" text-anchor="middle">Worker node 1</text>
+<text x="222.0" y="545.0" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="400" fill="#506577" text-anchor="middle">Stage runtime / configured concurrency</text>
+<rect x="122" y="567" width="200" height="33" rx="8" fill="#FFFFFF" stroke="#8BB9A5" stroke-width="1.5"/>
+<text x="222.0" y="589.5" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="600" fill="#506577" text-anchor="middle">Execution logs</text>
+<path d="M222 557 V565" fill="none" stroke="#506577" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-grey)"/>
+<path d="M576 494 V433" fill="none" stroke="#326D9B" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-blue)"/>
+<path d="M600 433 V494" fill="none" stroke="#246D58" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-green)"/>
+<path d="M624 494 V433" fill="none" stroke="#506577" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-grey)"/>
+<rect x="433" y="495" width="334" height="62" rx="8" fill="#FFFFFF" stroke="#8BB9A5" stroke-width="1.5"/>
+<text x="600.0" y="523.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="600" fill="#246D58" text-anchor="middle">Worker node 2</text>
+<text x="600.0" y="545.0" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="400" fill="#506577" text-anchor="middle">Stage runtime / configured concurrency</text>
+<rect x="500" y="567" width="200" height="33" rx="8" fill="#FFFFFF" stroke="#8BB9A5" stroke-width="1.5"/>
+<text x="600.0" y="589.5" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="600" fill="#506577" text-anchor="middle">Execution logs</text>
+<path d="M600 557 V565" fill="none" stroke="#506577" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-grey)"/>
+<path d="M866 494 V433" fill="none" stroke="#326D9B" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-blue)"/>
+<path d="M890 433 V494" fill="none" stroke="#246D58" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-green)"/>
+<path d="M914 494 V433" fill="none" stroke="#506577" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-grey)"/>
+<rect x="811" y="495" width="334" height="62" rx="8" fill="#FFFFFF" stroke="#8BB9A5" stroke-width="1.5"/>
+<text x="978.0" y="523.0" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="600" fill="#246D58" text-anchor="middle">Worker node N</text>
+<text x="978.0" y="545.0" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="400" fill="#506577" text-anchor="middle">Stage runtime / configured concurrency</text>
+<rect x="878" y="567" width="200" height="33" rx="8" fill="#FFFFFF" stroke="#8BB9A5" stroke-width="1.5"/>
+<text x="978.0" y="589.5" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="600" fill="#506577" text-anchor="middle">Execution logs</text>
+<path d="M978 557 V565" fill="none" stroke="#506577" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-grey)"/>
+<path d="M313.5 618 V642" fill="none" stroke="#246D58" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-green)"/>
+<rect x="26" y="644" width="575" height="65" rx="8" fill="#F4F6F8" stroke="#C5D0D8" stroke-width="1.5"/>
+<text x="313.5" y="673.5" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="600" fill="#17364D" text-anchor="middle">Stage artifacts</text>
+<text x="313.5" y="695.5" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="400" fill="#506577" text-anchor="middle">Includes merged annotations (stage60_merge)</text>
+<path d="M601 677 H650" fill="none" stroke="#506577" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-grey)" stroke-dasharray="7 5"/>
+<rect x="652" y="644" width="240" height="65" rx="8" fill="#FFF2DF" stroke="#E4BC88" stroke-width="1.5"/>
+<text x="772.0" y="673.5" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="600" fill="#A26527" text-anchor="middle">Doris sink</text>
+<text x="772.0" y="695.5" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="400" fill="#506577" text-anchor="middle">Independent / optional</text>
+<path d="M892 677 H937" fill="none" stroke="#506577" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow-grey)" stroke-dasharray="7 5"/>
+<rect x="939" y="644" width="235" height="65" rx="8" fill="#FFF2DF" stroke="#E4BC88" stroke-width="1.5"/>
+<text x="1056.5" y="682.5" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="600" fill="#A26527" text-anchor="middle">Apache Doris</text>
+<text x="28" y="742" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="400" fill="#506577" text-anchor="start">Solid arrows: task, status or artifact flow     Dashed arrows: retry or optional ingestion</text>
+</svg>

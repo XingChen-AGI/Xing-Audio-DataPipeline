@@ -1,138 +1,95 @@
 # Xing-Audio-DataPipeline
 
-[![Python](https://img.shields.io/badge/Python-3.7%2C%203.12-blue.svg)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/Python-3.7%20%7C%203.12-blue.svg)](https://www.python.org/)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
-[![Redis](https://img.shields.io/badge/Redis-Required-red.svg)](https://redis.io/)
+[![Redis](https://img.shields.io/badge/Redis-required-red.svg)](https://redis.io/)
 
-A distributed processing pipeline for large-scale multi-speaker speech corpora. The pipeline ingests raw long-form audio assets, including podcasts, interviews, video snippets, and dialect recordings, and outputs timestamped speech segments with speaker diarization alongside multi-dimensional quality annotations to support model training. It further enables export of the processed results to Apache Doris.
+**A modular, distributed pipeline for large-scale speech data cleaning and annotation.**
 
-**English** | [简体中文](README_zh.md)
+Xing-Audio-DataPipeline converts raw recordings, such as podcasts, interviews, video audio, and dialect recordings, into structured speech datasets for ASR, TTS, and speech foundation model training. It combines speaker-aware segmentation, speech transcription, audio–text alignment, and multidimensional quality assessment with distributed task execution, supporting speech data production at the million-hour scale.
 
-## 📖 Table of Contents
+**English** | [简体中文](README_zh.md) | [Documentation](docs/README.md)
 
-- [🌟 Overview](#-overview)
-  - [Introduction](#introduction)
-  - [Architecture](#architecture)
-- [🛠 Quick Start](#-quick-start)
-  - [1. Environment Setup](#1-environment-setup)
-  - [2. Model Download](#2-model-download)
-  - [3. Run a Demo](#3-run-a-demo)
-- [🚀 End-to-End Pipeline Execution](#-end-to-end-pipeline-execution)
-  - [1. Configuration Tuning](#1-configuration-tuning)
-  - [2. Generate Task List + Bulk Load to Redis (Single Node)](#2-generate-task-list--bulk-load-to-redis-single-node)
-  - [3. Stage-wise Distributed Execution](#3-stage-wise-distributed-execution)
-  - [4. Track Progress / Manage Tasks](#4-track-progress--manage-tasks)
-  - [5. Statistics (Single Node)](#5-statistics-single-node)
-  - [6. Data Ingestion into Doris (Decoupled from Pipeline)](#6-data-ingestion-into-doris-decoupled-from-pipeline)
-- [💻 Development](#-development)
-  - [Unit Tests](#unit-tests)
-  - [Add New Processing Stages](#add-new-processing-stages)
-  - [📊 Benchmarking Core Stage Upgrades](#-benchmarking-core-stage-upgrades)
-- [📚 Documentation Hub](#-documentation-hub)
-- [📝 Citation](#-citation)
-- [🙏 Acknowledgements](#-acknowledgements)
-- [📄 License](#-license)
+## Overview
 
----
+| Input | Output |
+| --- | --- |
+| Raw audio recordings, including long-form and multi-speaker speech | Timestamped speech segments and speaker labels |
+| Audio file inventory (JSONL) | Language labels, transcripts, alignment and quality annotations |
+| Configurable processing stages and model backends | Stage-wise artifacts and merged annotations for downstream data selection; optional Apache Doris ingestion |
 
-## 🌟 Overview
+Key capabilities:
 
-### Introduction
+- **Speech processing and annotation:** source separation, speaker diarization, segment concatenation, language identification, ASR, forced alignment, and punctuation correction.
+- **Quality assessment:** acoustic quality metrics and cross-ASR text agreement for data filtering and curation.
+- **Distributed execution:** Redis-based task queues, pull-based workers, configurable concurrency, and stage-specific inference optimization.
+- **Reliable task management:** task status tracking, atomic state transitions, timeout detection, failure recovery, and pause/resume controls.
+- **Extensible processing:** independently executable stages, configurable model backends, isolated runtime environments, and a common task interface.
 
-Xing-Audio-DataPipeline features a decoupled architecture that separates centralized task management from distributed task execution. Its functional stages are decoupled for independent execution, yielding high extensibility. New processing stages can be flexibly integrated to facilitate rapid custom development.
+## Contents
 
-<details>
-<summary><b>View the Stage flow tree</b></summary>
+- [Quick start](#quick-start)
+- [Process your own dataset](#process-your-own-dataset)
+- [Pipeline workflow](#pipeline-workflow)
+- [Distributed execution](#distributed-execution)
+- [Task monitoring and recovery](#task-monitoring-and-recovery)
+- [Common usage patterns](#common-usage-patterns)
+- [Outputs and database integration](#outputs-and-database-integration)
+- [Development and benchmarks](#development-and-benchmarks)
+- [Documentation](#documentation)
+- [Troubleshooting](#troubleshooting)
+- [Citation and acknowledgement](#citation-and-acknowledgement)
+- [License](#license)
 
-**Overall dependencies:**
+## Quick start
 
-```mermaid
-graph TD
-    A[stage00_list<br>Generate audio list] --> B[stage10_demucs/stage10_bytesep<br>Source separation]
-    B --> C[stage11_resample_vad<br>Resampling and VAD - optional]
-    C --> D[stage20_spkdiar<br>Speaker diarization]
-    D --> E[stage21_spkmap<br>Global speaker label mapping]
-    E --> F[stage22_concat<br>Segment concatenation<br>leading/trailing silence adjustment]
+Run the pipeline on the repository's test audio before processing your own dataset. The following setup assumes Linux and Conda. Redis is required; Apache Doris is optional. Provision compute resources and model runtimes appropriate for the selected backends.
 
-    F --> G[stage30_lid<br>Language identification]
-    G --> H[stage31_ASR<br>ASR]
-
-    F --> I[stage40~44<br>Audio quality annotation - parallel]
-
-    H --> J[stage50_textsim<br>Text normalization and text similarity]
-    J --> K[stage51_ctc/ctc_bfa<br>Audio-text alignment]
-    K --> L[stage52_punc<br>Punctuation correction]
-
-    H --> M[stage60_merge<br>Merge annotation results]
-    I --> M
-    L --> M
-    G --> M
-
-    M --> N[sink / Doris<br>Import into database]
-```
-
-</details>
-
-### Architecture
-
-The architecture comprises two primary components: **centralized task management (single node)** and **distributed task execution (multiple worker nodes)**. Refer to [docs/architecture.md](docs/architecture.md) for further details.
-
-- **Redis-based centralized task management**: Tasks are routed through five dedicated queues: todo, running, succeeded, failed, and timed-out. Supported functionalities include task import and export, timeout detection and retry, failure retry, as well as task suspension and resumption.
-- **Worker nodes for execution**: Each worker node actively fetches tasks from Redis and reports task statuses and error logs back to the task broker.
-
-![Architecture Diagram](docs/images/architecture.png)
-
----
-
-## 🛠 Quick Start
-
-### 1. Environment Setup
-
-**Clone the Repository**
+### 1. Clone the repository
 
 ```bash
 git clone --recursive https://github.com/XingChen-AGI/Xing-Audio-DataPipeline.git
 cd Xing-Audio-DataPipeline
-# Re-run the command repeatedly if submodule cloning fails due to network issues
+
+# If submodule initialization was interrupted:
 git submodule update --init --recursive
-```
 
-**Copy the Configuration Template**
-
-```bash
 cp conf/pipeline.yaml.example conf/pipeline.yaml
 ```
 
-**Conda Environment Provisioning**
+### 2. Set up the runtime environments
 
-Conda is used to provision runtime environments. After installing Conda, populate the path to the Conda activation script in `env.conda_activate_script` within `conf/pipeline.yaml`.
-Since multiple models with conflicting dependencies are used, separate Conda environments are required. Each stage specifies its target environment via `stages.<key>.conda_env` in `conf/pipeline.yaml`.
+The pipeline integrates models with different Python and package requirements. Use separate Conda environments for the pipeline and the backends you intend to run.
 
 ```bash
-# 1. Shared environment for the audio processing pipeline
+# Core pipeline
 conda create -n xing_audio_dp -y python=3.12
 conda activate xing_audio_dp
 pip install -r requirements/requirements_xing_audio_dp.txt
 
-# 2. vLLM server environment (Whisper, Qwen3-ASR, MOSS-Transcribe-Diarize, NVVASR)
+# vLLM-based ASR services (Whisper, Qwen3-ASR, MOSS-Transcribe-Diarize, NVVASR)
 conda create -n vllm_v23 -y python=3.12
 conda activate vllm_v23
 pip install -r requirements/requirements_vllm.txt
 
-# 3. Environment for the bytesep separation model
+# ByteSep source separation backend
 conda create -n bytesep -y python=3.7
 conda activate bytesep
 pip install bytesep==0.1.1
 
-# 4. Environment for bournemouth-forced-aligner
+# Bournemouth Forced Aligner backend
 conda create -n bfa -y python=3.12
 conda activate bfa
 pip install bournemouth-forced-aligner
 ```
 
-> 💡 **Note**: Third-party packages under `third_party/Canary-Qwen-2.5b-vllm` and `third_party/FireRedASR2S` should be installed following their respective documentation. Update the corresponding Conda environment names in `conf/pipeline.yaml` after installation.
+Install the dependencies for `third_party/Canary-Qwen-2.5b-vllm` and `third_party/FireRedASR2S` according to their respective documentation if you plan to use those components.
 
-**Install and Start Redis**
+In `conf/pipeline.yaml`, set `env.conda_activate_script` to the Conda activation script on your system and configure `stages.<key>.conda_env` for each enabled stage. See the [configuration guide](docs/configuration.md) and [model inventory](docs/models.md) for backend-specific requirements.
+
+### 3. Start Redis
+
+For Debian/Ubuntu-based systems:
 
 ```bash
 sudo apt update
@@ -141,235 +98,377 @@ sudo systemctl start redis-server
 sudo systemctl enable redis-server
 ```
 
-After launching Redis, update its connection parameters in `conf/pipeline.yaml`. Consult the official Redis documentation for full installation guidance.
+Configure the Redis connection in `conf/pipeline.yaml`. For a remote Redis server, use the connection settings for that server instead.
 
-### 2. Model Download
+### 4. Download model weights
+
+> [!IMPORTANT]
+> Some third-party checkpoints, including `htdemucs`, `voxblink2_samresnet100_ft`, and `mms_fa`, are restricted to research or non-commercial use. Review the [model inventory and licenses](docs/models.md) before downloading weights or deploying the pipeline commercially. The Apache 2.0 license for the core repository does not extend to all third-party models.
 
 ```bash
-# Download all pretrained models (default behavior)
+# Download all models (only after reviewing their licenses).
 bash scripts/download_pretrained_models.sh
 
-# Download selected models only (recommended on-demand mode; existing files are skipped automatically)
+# Alternatively, download selected models; existing files are skipped.
 bash scripts/download_pretrained_models.sh bytesep campplus
 ```
 
-> ⚠️ **Warning**: The default shell fetches all model weights, including checkpoints restricted to research / non-commercial use (e.g., `htdemucs`, `voxblink2_samresnet100_ft`, `mms_fa`). Validate each model’s license before downloading. Licenses for upstream repositories under `third_party/` are defined in their own `LICENSE` files. The full model inventory is available at [docs/models.md](docs/models.md).
+The selected models must match the enabled stages and backends in your configuration. The selective download example is not a complete model setup for an end-to-end run.
 
-### 3. Run a Demo
+### 5. Run the demo
+
+Activate the core environment, check the dataset paths and stage settings in `conf/pipeline.yaml`, and use the repository's test audio:
 
 ```bash
-# Quick validation with test audio assets
-# Generate task inventory and bulk-load tasks into Redis
+conda activate xing_audio_dp
+
+# Generate the audio inventory and initialize task queues.
 bash scripts/run_task_manager.sh \
     --dataset testdata \
     --search_roots "$PWD/tests/assest/audio"
 
-# Trigger audio cleaning and annotation
+# Execute the configured pipeline.
 bash scripts/run_pipeline.sh --dataset testdata
 ```
 
----
+### 6. Inspect the results
 
-## 🚀 End-to-End Pipeline Execution
+Stage outputs are written under `data_dirs.output_base` in the configured stage directories. After a successful end-to-end run, inspect `${output_base}/stage60_merge/` for merged annotations. Check the queue status and stage logs if expected outputs are missing; see [Task monitoring and recovery](#task-monitoring-and-recovery).
 
-Xing-Audio-DataPipeline decouples task management from task execution. Task management is implemented in `scripts/run_task_manager.sh`, and task execution is orchestrated by `scripts/run_pipeline.sh`.
+## Process your own dataset
 
-### 1. Configuration Tuning
+### 1. Configure data paths and model backends
 
-> 📖 Refer to [docs/configuration.md](docs/configuration.md) for all configuration keys, environment variable overrides and performance tuning guidelines.
+Edit `conf/pipeline.yaml` to match your data layout and processing requirements.
 
-Configure dataset paths:
-
-| Field | Description |
+| Configuration key | Purpose |
 | --- | --- |
-| `data_dirs.raw_dir` | Root prefix for raw audio files, **must terminate with `/`** |
-| `data_dirs.output_base` | Root prefix for artifacts generated across all stages |
+| `data_dirs.raw_dir` | Root prefix of the input audio paths; must end with `/`. |
+| `data_dirs.output_base` | Root directory for stage artifacts. |
+| `source_separation.backend` | Source separation backend: `demucs` or `bytesep`. |
+| `speaker_embedding.backend` | Speaker embedding backend: `voxblink2` or `campplus`. |
+| `forced_alignment.backend` | Alignment backend: `mms_fa` or `bfa`. |
+| `run.asr_engines` | Default ASR engines for task initialization. |
+| `stages.<key>.conda_env` | Conda environment for an individual stage. |
 
-> 📌 **Path Convention**: The auto-derived `source_audio_path` follows the rule:
-> `source_audio_path = raw_audio_path.replace(raw_dir, output_base).with_suffix('.flac')`.
-> Therefore `raw_dir` must be a complete prefix and must not be a substring of other paths. The output directory for each stage is fixed as `${output_base}/${stage_name}/`, derived from `data_dirs`.
+The pipeline derives the processed audio path using the following convention:
 
-Model backend selection:
+```text
+source_audio_path = raw_audio_path.replace(raw_dir, output_base).with_suffix('.flac')
+```
 
-| Field | Description |
-| --- | --- |
-| `forced_alignment.backend` | Backend for CTC alignment; options: `mms_fa`, `bfa` |
-| `source_separation.backend` | Backend for speech source separation; options: `demucs`, `bytesep` |
-| `speaker_embedding.backend` | Backend for speaker embedding extraction; options: `voxblink2`, `campplus` |
+Set `raw_dir` to the complete common path prefix, not an arbitrary substring. Stage outputs follow `${output_base}/${stage_name}/`. Configure runtime and concurrency settings according to the [configuration guide](docs/configuration.md).
 
-### 2. Generate Task List + Bulk Load to Redis (Single Node)
+### 2. Initialize tasks (once per dataset setup)
+
+Run task initialization from a single management node. It scans the input directories, generates a JSONL inventory, and populates Redis queues for the configured processing stages.
 
 ```bash
 bash scripts/run_task_manager.sh \
     --dataset my-dataset \
-    --search_roots /data/speech/raw/my-dataset/other_dataset_root/ \
-    [--audio_list_path path/to/list.jsonl] \
-    [--skip_stage00] \
-    [--asr_engines canary,whisper,frdasr,dialectasr,qwen3asr,nvvasr]
+    --search_roots /data/speech/raw/my-dataset/
 ```
 
-| Argument | Description |
+| Option | Description |
 | --- | --- |
-| `--dataset` | Dataset identifier (required); used to construct `REDIS_TASK_NAME = ${DATASET}_${step}` |
-| `--search_roots` | Root directories for audio discovery, space-separated; optional when `--skip_stage00` is enabled |
-| `--audio_list_path` | Output path for the JSONL inventory; defaults to the value in YAML or `${output_base}/${dataset}.jsonl` |
-| `--skip_stage00` | Skip stage00 filesystem scan; use when an existing inventory is available |
-| `--asr_engines` | Comma-separated list of enabled ASR engines; falls back to `pipeline.yaml:run.asr_engines` |
+| `--dataset` | Required dataset identifier; used in task names such as `${DATASET}_${step}`. |
+| `--search_roots` | Space-separated audio discovery roots; optional with `--skip_stage00`. |
+| `--audio_list_path` | Path to the JSONL inventory; defaults to the YAML setting or `${output_base}/${dataset}.jsonl`. |
+| `--skip_stage00` | Reuse an existing inventory instead of scanning the filesystem. |
+| `--asr_engines` | Comma-separated ASR engines; overrides `run.asr_engines`. |
 
-The script conditionally enqueues `stage10_bytesep` based on `source_separation.backend`, and `stage11_resample_vad` based on `stage10.save_16k/save_vad`. It then populates queues for more than ten subsequent processing stages.
+Task initialization selects the source separation backend and conditionally includes `stage11_resample_vad` based on the `stage10.save_16k` / `stage10.save_vad` settings.
 
-### 3. Stage-wise Distributed Execution
+### 3. Execute the pipeline
 
 ```bash
-# Run the full pipeline
+# Full pipeline
 bash scripts/run_pipeline.sh --dataset my-dataset
 
-# Run from a specified start stage to a specified end stage
+# Run a selected range of stages (Demucs configuration in this example).
 bash scripts/run_pipeline.sh --dataset my-dataset \
     --start_step stage10_demucs --stop_step stage60_merge
 ```
 
-| Argument | Description |
+`--dataset` is required. The documented default start and stop stages are `stage10_demucs` and `stage60_merge`. Choose a start stage compatible with your backend configuration and ensure required upstream artifacts exist when starting partway through the workflow.
+
+For direct stage execution, see [Common usage patterns](#common-usage-patterns). For multi-node execution, see [Distributed execution](#distributed-execution).
+
+### 4. Monitor and collect outputs
+
+Use the task manager CLI to monitor progress and recover failed or timed-out tasks. Inspect intermediate artifacts and merged annotations, optionally compute statistics, and export the results to Doris if needed. See [Task monitoring and recovery](#task-monitoring-and-recovery) and [Outputs and database integration](#outputs-and-database-integration).
+
+## Pipeline workflow
+
+The pipeline consists of independently executable stages with explicit data dependencies. Quality annotation branches from the segmented audio and is merged with linguistic annotations at the end of the workflow.
+
+```mermaid
+flowchart TD
+    A["stage00_list: Audio inventory"] --> B["stage10_demucs / stage10_bytesep: Source separation"]
+    B --> C["stage11_resample_vad: Resampling and VAD (optional)"]
+    C --> D["stage20_spkdiar: Speaker diarization"]
+    D --> E["stage21_spkmap: Global speaker label mapping"]
+    E --> F["stage22_concat: Segment concatenation and boundary adjustment"]
+    F --> G["stage30_lid: Language identification"]
+    G --> H["stage31_ASR: Speech recognition"]
+    F --> I["stage40–44: Parallel audio quality annotation"]
+    H --> J["stage50_textsim: Text normalization and similarity"]
+    J --> K["stage51_ctc / ctc_bfa: Audio–text alignment"]
+    K --> L["stage52_punc: Punctuation correction"]
+    G --> M["stage60_merge: Merge annotations"]
+    H --> M
+    I --> M
+    L --> M
+    M -.-> N["Optional sink: Apache Doris"]
+```
+
+| Stage group | Function |
 | --- | --- |
-| `--dataset` | Dataset identifier (required) |
-| `--start_step` | Starting stage; defaults to `stage10_demucs` |
-| `--stop_step` | Terminating stage; defaults to `stage60_merge` |
+| 00 | Discover audio files and generate the task inventory. |
+| 10–11 | Extract vocals, resample audio and detect speech as configured. |
+| 20–22 | Identify and link speakers within the recording, concatenate segments and adjust silence boundaries. |
+| 30–31 | Identify languages and generate transcripts using configured ASR engines. |
+| 40–44 | Compute acoustic quality annotations. |
+| 50–52 | Assess transcript agreement, align speech and text, and correct punctuation. |
+| 60 | Aggregate annotation results. |
+| Sink (optional) | Import merged annotations into Apache Doris. |
 
-> 📖 Detailed distributed execution mechanics, including orchestration flow, stage registration and triggering, launcher behavior, worker loops and vLLM service lifecycle, are documented in [docs/distributed_execution.md](docs/distributed_execution.md).
+Arrows indicate data dependencies, not a guarantee of automatic concurrent scheduling between arbitrary stages. When running a stage independently, prepare the relevant task queue and upstream artifacts first.
 
-**Execute a Single Stage Directly (Bypassing run_pipeline.sh Orchestration)**
+## Distributed execution
+
+### System architecture
+
+![Redis-based distributed task management and execution architecture](docs/images/architecture.svg)
+
+The control plane manages task queues centrally in Redis. Queues are identified by dataset and processing stage. Workers actively pull tasks from Redis and report completion or failure; Lua scripts provide atomic task-state transitions. Failed and timed-out tasks can be requeued using the recovery commands. Workers produce stage artifacts and maintain execution logs; Doris ingestion is a separate operation on merged results.
+
+See the [architecture guide](docs/architecture.md) and [Redis task queue guide](docs/redis_task_queue.md) for implementation details.
+
+### Parallelism and inference optimization
+
+![Task-level parallelism, stage-level parallelism and inference-level optimization](docs/images/parallelism.svg)
+
+The pipeline combines task-level parallelism across workers, independent processing stages subject to data dependencies, and stage-specific inference optimization (batching, vLLM, tensor parallelism and data parallelism where applicable). These mechanisms address different sources of processing overhead; available settings depend on the chosen stage and backend.
+
+### Multi-node deployment
+
+Use a common Redis service for the participating compute nodes. Initialize the dataset queues on one node, configure the compute nodes to access the same task queues and required audio/artifact paths, and provision the model weights and environments needed by the stages they will execute.
+
+| Component | Deployment responsibility |
+| --- | --- |
+| Management node | Redis service or Redis connection, one-time task initialization, progress monitoring and recovery. |
+| Compute nodes | Stage runtimes, model dependencies, configured worker concurrency and task execution. |
+| Data storage | Input audio and required upstream stage artifacts accessible to the relevant workers; consistent output paths. |
+
+For the supported launcher and worker startup procedures, stage triggering, and vLLM service lifecycle, follow the [distributed execution guide](docs/distributed_execution.md). Do not independently initialize the same dataset queues on every compute node.
+
+### Performance tuning
+
+Start with a small dataset, inspect stage throughput and resource utilization, then adjust one factor at a time:
+
+| Goal | Settings to review |
+| --- | --- |
+| Increase task throughput | Worker concurrency and participating compute nodes. |
+| Improve GPU utilization | Stage-specific batching and inference concurrency. |
+| Fit larger models | Model backend and supported tensor/data parallel settings. |
+| Reduce bottlenecks | Stage allocation, GPU memory, audio/artifact I/O, and model service capacity. |
+
+Consult the [configuration guide](docs/configuration.md) for the actual configuration keys, environment overrides, and tuning options. Increasing worker counts alone does not guarantee linear scaling.
+
+## Task monitoring and recovery
+
+The Redis task manager provides status queries, failure export, retry, timeout scanning, and pause/resume controls. Set `TASK_NAME` to the task name for the dataset and stage you intend to manage. The example below targets the DNSMOS stage of `my-dataset`. Run commands from the core environment.
 
 ```bash
-python -m pipelines.cli run-stage <stage> --dataset <name>
-# Examples:
+TASK_NAME=my-dataset_stage41_dnsmos
+
+# Inspect the queue status.
+python -m pipelines.cli redis --task_name "$TASK_NAME" --mode print_overview
+
+# Export failed records for diagnosis.
+python -m pipelines.cli redis --task_name "$TASK_NAME" --mode export_fail --out_jsonl fail.jsonl
+
+# Requeue failed tasks after addressing the cause.
+python -m pipelines.cli redis --task_name "$TASK_NAME" --mode retry_fail
+
+# Detect and requeue timed-out tasks.
+python -m pipelines.cli redis --task_name "$TASK_NAME" --mode timeout_scan
+python -m pipelines.cli redis --task_name "$TASK_NAME" --mode retry_timeout
+
+# Pause and resume processing.
+python -m pipelines.cli redis --task_name "$TASK_NAME" --mode stop
+python -m pipelines.cli redis --task_name "$TASK_NAME" --mode continue
+```
+
+Check worker logs and resolve underlying errors before retrying. See the [Redis task queue guide](docs/redis_task_queue.md) for state-transition and recovery semantics.
+
+## Common usage patterns
+
+### Run a single stage
+
+```bash
+# List registered stages.
+python -m pipelines.cli list-stages
+
+# Compute DNSMOS annotations.
 python -m pipelines.cli run-stage stage41_dnsmos --dataset my-dataset
+
+# Run the Whisper ASR stage.
 python -m pipelines.cli run-stage stage31_asr/whisper --dataset my-dataset
 ```
 
-### 4. Track Progress / Manage Tasks
+These commands bypass `run_pipeline.sh` orchestration. Initialize the corresponding queues and ensure the required inputs exist beforehand.
 
-> 📖 Queue schema, Lua atomic state transitions, timeout reclamation and retry logic are described in [docs/redis_task_queue.md](docs/redis_task_queue.md).
+### Select multiple ASR engines
 
 ```bash
-# Print task overview
-python -m pipelines.cli redis --task_name <DATASET_STEP> --mode print_overview
-
-# Retry failed tasks
-python -m pipelines.cli redis --task_name <DATASET_STEP> --mode retry_fail
-
-# Export failed task records
-python -m pipelines.cli redis --task_name <DATASET_STEP> --mode export_fail --out_jsonl fail.jsonl
-
-# Globally suspend task processing
-python -m pipelines.cli redis --task_name <DATASET_STEP> --mode stop
-
-# Resume suspended tasks
-python -m pipelines.cli redis --task_name <DATASET_STEP> --mode continue
-
-# Scan for timed-out tasks
-python -m pipelines.cli redis --task_name <DATASET_STEP> --mode timeout_scan
-
-# Retry timed-out tasks
-python -m pipelines.cli redis --task_name <DATASET_STEP> --mode retry_timeout
+bash scripts/run_task_manager.sh \
+    --dataset my-dataset \
+    --search_roots /data/speech/raw/my-dataset/ \
+    --asr_engines canary,whisper,frdasr,dialectasr,qwen3asr,nvvasr
 ```
 
-### 5. Statistics (Single Node)
+Enable only engines for which the dependencies, checkpoints and licenses have been configured. The supported engine list and model requirements are described in the [model inventory](docs/models.md).
 
-Relevant statistics can be computed after each stage.
+### Reuse an existing audio inventory
+
+```bash
+bash scripts/run_task_manager.sh \
+    --dataset my-dataset \
+    --audio_list_path /path/to/list.jsonl \
+    --skip_stage00
+```
+
+Use an inventory compatible with the configured data paths and task format. For recovery of existing tasks, prefer the task management commands instead of reinitializing queues.
+
+### Switch model backends
+
+Select the desired backend in `conf/pipeline.yaml` (see the [configuration table](#1-configure-data-paths-and-model-backends)), prepare its environment and weights, and initialize the appropriate stage tasks before execution. For module upgrades, run the relevant benchmark and validate output compatibility.
+
+## Outputs and database integration
+
+### Inspect stage artifacts
+
+The pipeline uses a JSONL audio inventory and stage-specific artifact directories. The following is an illustrative layout for a Demucs-based configuration (actual artifacts depend on enabled stages):
+
+```text
+<output_base>/
+├── my-dataset.jsonl       # Default inventory location, unless overridden
+├── stage10_demucs/
+├── stage20_spkdiar/
+├── ...                    # Other enabled stage directories
+├── stage60_merge/         # Merged annotation results
+└── statis/                # Statistics, after running run_stat.sh
+```
+
+Merged annotations combine the available timestamps, speaker labels, language and transcript information, audio–text alignment and quality metrics. Use the actual merged records and the [Doris field mapping](docs/doris_sink.md) when integrating with downstream tools; field availability depends on the configured stages.
+
+### Compute dataset statistics (single node)
 
 ```bash
 bash scripts/run_stat.sh --dataset my-dataset
-# Compute only one specific metric
+
+# Compute one metric only.
 bash scripts/run_stat.sh --dataset my-dataset --stat_only dnsmos
 ```
 
-Supported metrics: `demucs`, `concat`, `lid`, `dnsmos`, `textsim`. The script recomputes statistics over stage artifacts from the task inventory and writes outputs to `${output_base}/statis/<name>.jsonl`.
+Supported statistics include `demucs`, `concat`, `lid`, `dnsmos`, and `textsim`. Results are written to `${output_base}/statis/<name>.jsonl`.
 
-### 6. Data Ingestion into Doris (Decoupled from Pipeline)
+### Export to Apache Doris (optional)
 
-> 📖 Stream Load ingestion workflow, configuration keys and field mapping are documented in [docs/doris_sink.md](docs/doris_sink.md).
-
-This stage consumes outputs from `stage60_merge`. Decoupled from the pipeline and runnable independently.
+The sink is independent of the processing pipeline and consumes `stage60_merge` outputs. To use it, set up Doris using the [installation guide](docs/doris_install_guide.md), create the `speech_data.audio_segments` table using [`sink_db/doris/schema.sql`](sink_db/doris/schema.sql), and configure credentials in `conf/sink_db/doris.yaml`.
 
 ```bash
 bash scripts/run_sink.sh --dataset my-dataset
-# Or explicitly specify the merge output directory
+
+# Or import from an explicit merge directory.
 bash scripts/run_sink.sh --merge_dir /path/to/stage60_merge
 ```
 
-> ⚠️ **Prerequisites**: A ready Doris DataSet (see [docs/doris_install_guide.md](docs/doris_install_guide.md)), the `speech_data.audio_segments` table created via `sink_db/doris/schema.sql`, and valid connection credentials populated in `conf/sink_db/doris.yaml`.
+See the [Doris sink guide](docs/doris_sink.md) for Stream Load, field mappings and configuration.
 
----
+## Development and benchmarks
 
-## 💻 Development
+### Add a processing stage
 
-### Unit Tests
+A new algorithm can reuse the existing task management and distributed execution infrastructure:
+
+1. Add `run_<xxx>.py` under `pipelines/stageNN_xxx/` and implement the processing logic in `process_single_task()`.
+2. Register a `StageSpec` in `pipelines/core/stage_registry.py::STAGES`, including the relevant `entry_module`, `redis_suffix`, `use_gpu`, `yaml_key`, `extra_args`, and `vllm_config_key` fields.
+3. Add the stage's runtime environment and concurrency settings under `stages:` in `conf/pipeline.yaml.example`.
+4. Use configurable path placeholders such as `{raw_dir}` and `{output_base}` instead of hard-coded paths.
+5. Register a `StatSpec` in `STATS` if the stage requires statistics reporting. Verify task initialization and workflow integration as described in the [development guide](docs/development_guide.md).
+
+### Run tests
 
 ```bash
-# List all registered stages
 python -m pipelines.cli list-stages
-
-# Static syntax check
 python -m compileall -q pipelines
+bash scripts/run_pytest.sh
 
-# Local test runs
-bash scripts/run_pytest.sh                          # Full test suite
-bash scripts/run_pytest.sh tests/stage41_dnsmos     # Single module test
+# Test an individual stage.
+bash scripts/run_pytest.sh tests/stage41_dnsmos
 ```
 
-> 📁 Unit tests under `tests/` are organized by stage. Shared cross-stage logic (path resolution, I/O compatibility, registry utilities, etc.) is tested under `tests/core/`.
+Tests are organized by stage; shared pipeline logic is covered under `tests/core/`.
 
-### Add New Processing Stages
+### Evaluate model upgrades
 
-When implementing a new stage:
-
-1. Add `run_<xxx>.py` under `pipelines/stageNN_xxx/`, and implement business logic inside `process_single_task()`;
-2. Register a `StageSpec` entry in `pipelines/core/stage_registry.py::STAGES`, filling `entry_module`, `redis_suffix`, `use_gpu`, `yaml_key`, `extra_args`, `vllm_config_key` and other required fields;
-3. Append a `conda_env` entry and concurrency parameters under the `stages:` section in `conf/pipeline.yaml.example`;
-4. Use placeholders such as `{raw_dir}` and `{output_base}` for all path parameters; avoid hardcoded paths;
-5. Register a `StatSpec` in the `STATS` registry if statistics reporting is required for this stage.
-
-Refer to [docs/development_guide.md](docs/development_guide.md) for full guidelines.
-
-### 📊 Benchmarking Core Stage Upgrades
-
-Benchmark suites are provided for the critical speaker diarization and speech recognition stages to evaluate model updates. See [benchmark/README.md](benchmark/README.md) for usage instructions.
+Benchmark suites for speaker diarization and ASR are available to evaluate model changes. Run each benchmark from the repository root in a separate subshell:
 
 ```bash
-cd benchmark/spkdiar && bash run_benchmark.sh
-cd benchmark/asr && bash run_benchmark.sh
+(cd benchmark/spkdiar && bash run_benchmark.sh)
+(cd benchmark/asr && bash run_benchmark.sh)
 ```
 
----
+See [benchmark/README.md](benchmark/README.md) for datasets, evaluation procedures and configuration. For throughput comparisons, record hardware, model version, batching, concurrency and input conditions alongside the measurements.
 
-## 📚 Documentation Hub
+## Documentation
 
-The full documentation index, recommended reading sequence and quick reference for entry scripts can be found at [docs/README.md](docs/README.md).
+| Guide | Description |
+| --- | --- |
+| [Documentation index](docs/README.md) | Recommended reading order and entry scripts. |
+| [Architecture](docs/architecture.md) | System design and components. |
+| [Redis task queues](docs/redis_task_queue.md) | Task states, atomic transitions and recovery. |
+| [Distributed execution](docs/distributed_execution.md) | Orchestration, launchers, workers and vLLM services. |
+| [Configuration](docs/configuration.md) | Configuration keys, overrides and performance tuning. |
+| [Models](docs/models.md) | Checkpoints, backends and third-party licenses. |
+| [Development](docs/development_guide.md) | Stage implementation and integration. |
+| [Doris installation](docs/doris_install_guide.md) | Database setup. |
+| [Doris sink](docs/doris_sink.md) | Data ingestion and field mapping. |
+| [Benchmarks](benchmark/README.md) | Evaluation of core processing stages. |
 
----
+## Troubleshooting
 
-## 📝 Citation
+| Symptom | What to check |
+| --- | --- |
+| Redis connection fails | Redis service status and connection settings; network access from the worker nodes. |
+| Stage cannot start | Conda activation path, stage environment, dependencies and model weights. |
+| No tasks are processed | Dataset and stage task name, queue initialization, and paused task state. |
+| Missing intermediate or merged artifacts | `raw_dir` prefix, `output_base`, required upstream stages, and worker logs. |
+| Failed or timed-out tasks accumulate | Export failure records, inspect logs and correct the underlying cause before requeuing. |
+| Low throughput or GPU memory errors | Stage concurrency, batch size, model memory requirements and I/O capacity. |
+| Doris ingestion fails | Merge outputs, table schema, Doris connection and credentials. |
 
-If you use the Xing-Audio data pipeline or datasets in your research,
-please cite this technical report and acknowledge the specific resources you used.
+Automated annotations are not a substitute for data validation. Speaker linking, segmentation boundaries, dialect coverage and paralinguistic event detection may require additional review for the intended downstream task.
+
+## Citation and acknowledgement
+
+If you use the pipeline or dataset in your research, please cite this report and acknowledge each resource as its license requires.
+
+The technical report citation will be updated when the final publication details are available.
 
 ```bibtex
 @misc{xingaudio2026datapipeline,
-  title         = {Xing-Audio-DataPipeline: A Distributed Cleaning and Annotation Pipeline for Large-Scale Multi-Speaker Speech Corpora},
-  author        = {{Xing-Audio Team}},
-  year          = {2026},
-  eprint        = {XXXX.XXXXX},
-  archivePrefix = {arXiv},
-  primaryClass  = {cs.CL},
-  url           = {https://arxiv.org/abs/XXXX.XXXXX}
+  title  = {Xing-Audio-DataPipeline: A Distributed Cleaning and Annotation Pipeline for Large-Scale Multi-Speaker Speech Corpora},
+  author = {{Xing-Audio Team}},
+  year   = {2026},
+  url    = {https://github.com/XingChen-AGI/Xing-Audio-DataPipeline}
 }
 ```
 
----
-
-## 🙏 Acknowledgements
-
-This project builds upon the following outstanding open-source projects. We sincerely thank their authors and teams:
+This project builds upon the following open-source projects. Please also acknowledge and comply with the licenses of the specific resources you use:
 
 - [FireRedTeam/FireRedASR2S](https://github.com/FireRedTeam/FireRedASR2S)
 - [QwenLM/Qwen3-ASR](https://github.com/QwenLM/Qwen3-ASR)
@@ -385,9 +484,9 @@ This project builds upon the following outstanding open-source projects. We sinc
 - [bytedance/music_source_separation](https://github.com/bytedance/music_source_separation/tree/master)
 - [tabahi/bournemouth-forced-aligner](https://github.com/tabahi/bournemouth-forced-aligner)
 
----
+## License
 
-## 📄 License
-
-- The core code of this repository is open-sourced under **Apache 2.0**, as specified in [LICENSE](LICENSE). For end-to-end commercial deployment, users must replace non-commercial third-party modules with commercially eligible alternatives and assume corresponding liabilities.
-- Model weights are not distributed within this Git repository and remain subject to their own licenses; some checkpoints are restricted to research-only use.
+| Scope | License / availability | Notes |
+| --- | --- | --- |
+| Core pipeline code | Apache License 2.0; commercially available under conditions | Core code is open-source. For end-to-end commercial use, users shall replace noncommercial third-party modules with supplied commercial alternatives and bear corresponding liabilities. |
+| Third-party code and model weights | Subject to their own licenses | Model weights are not distributed in this repository, and some checkpoints are restricted to research or non-commercial use. Review [docs/models.md](docs/models.md) and the corresponding upstream licenses before use. |
