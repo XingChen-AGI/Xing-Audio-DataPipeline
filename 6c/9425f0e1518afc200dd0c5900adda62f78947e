@@ -1,0 +1,14 @@
+README_zh.md
+  h_b0e77b1a5b50eb 43,82
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "6c9425f0e1518afc200dd0c5900adda62f78947e",
+  "prompts": {},
+  "humans": {
+    "h_b0e77b1a5b50eb": {
+      "author": "Xing-Audio <songyd@chinatelecom.cn>"
+    }
+  }
+}
