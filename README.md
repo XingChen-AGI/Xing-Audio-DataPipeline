@@ -15,13 +15,13 @@ Xing-Audio-DataPipeline converts raw recordings, such as podcasts, interviews, v
 | Input | Output |
 | --- | --- |
 | Raw audio recordings, including long-form and multi-speaker speech | Timestamped speech segments and speaker labels |
-| Audio file inventory (JSONL) | Language labels, transcripts, alignment and quality annotations |
+| Speech Segments inventory (JSONL) | Language labels, transcripts, alignment and quality annotations |
 | Configurable processing stages and model backends | Stage-wise artifacts and merged annotations for downstream data selection; optional Apache Doris ingestion |
 
 Key capabilities:
 
 - **Speech processing and annotation:** source separation, speaker diarization, segment concatenation, language identification, ASR, forced alignment, and punctuation correction.
-- **Quality assessment:** acoustic quality metrics and cross-ASR text agreement for data filtering and curation.
+- **Quality assessment:** acoustic quality metrics and inter-ASR text agreement for data filtering and curation.
 - **Distributed execution:** Redis-based task queues, pull-based workers, configurable concurrency, and stage-specific inference optimization.
 - **Reliable task management:** task status tracking, atomic state transitions, timeout detection, failure recovery, and pause/resume controls.
 - **Extensible processing:** independently executable stages, configurable model backends, isolated runtime environments, and a common task interface.
