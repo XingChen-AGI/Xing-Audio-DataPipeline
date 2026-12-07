@@ -154,7 +154,7 @@ Edit `conf/pipeline.yaml` to match your data layout and processing requirements.
 The pipeline derives the processed audio path using the following convention:
 
 ```text
-source_audio_path = raw_audio_path.replace(raw_dir, output_base).with_suffix('.flac')
+source_audio_path = Path(raw_audio_path.replace(raw_dir, output_base)).with_suffix('.flac')
 ```
 
 Set `raw_dir` to the complete common path prefix, not an arbitrary substring. Stage outputs follow `${output_base}/${stage_name}/`. Configure runtime and concurrency settings according to the [configuration guide](docs/configuration.md).
