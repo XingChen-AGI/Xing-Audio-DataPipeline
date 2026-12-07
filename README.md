@@ -39,7 +39,7 @@ A distributed processing pipeline for large-scale multi-speaker speech corpora. 
 
 ### Introduction
 
-Xing-Audio-DataPipeline employs centralized task management coupled with distributed execution. Its functional stages are decoupled for independent execution, yielding high extensibility. New processing stages can be flexibly integrated to facilitate rapid custom development.
+Xing-Audio-DataPipeline features a decoupled architecture that separates centralized task management from distributed task execution. Its functional stages are decoupled for independent execution, yielding high extensibility. New processing stages can be flexibly integrated to facilitate rapid custom development.
 
 <details>
 <summary><b>View the Stage flow tree</b></summary>
@@ -109,7 +109,7 @@ Conda is used to provision runtime environments. After installing Conda, populat
 Since multiple models with conflicting dependencies are used, separate Conda environments are required. Each stage specifies its target environment via `stages.<key>.conda_env` in `conf/pipeline.yaml`.
 
 ```bash
-# 1. Shared dependencies for the audio processing pipeline
+# 1. Shared environment for the audio processing pipeline
 conda create -n xing_audio_dp -y python=3.12
 conda activate xing_audio_dp
 pip install -r requirements/requirements_xing_audio_dp.txt
@@ -124,7 +124,7 @@ conda create -n bytesep -y python=3.7
 conda activate bytesep
 pip install bytesep==0.1.1
 
-# 4. Runtime for bournemouth-forced-aligner
+# 4. Environment for bournemouth-forced-aligner
 conda create -n bfa -y python=3.12
 conda activate bfa
 pip install bournemouth-forced-aligner
