@@ -4,8 +4,7 @@
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Redis](https://img.shields.io/badge/Redis-Required-red.svg)](https://redis.io/)
 
-A distributed processing pipeline for **large-scale multi-speaker speech corpora**.
-It consumes raw long-form audio assets such as podcasts, interviews, video clips, and dialect recordings, producing timestamped speaker-diarized speech segments together with multi-dimensional quality annotations for model training. It also supports sinking the resulting outputs to Apache Doris.
+A distributed processing pipeline for large-scale multi-speaker speech corpora. The pipeline ingests raw long-form audio assets, including podcasts, interviews, video snippets, and dialect recordings, and outputs timestamped speech segments with speaker diarization alongside multi-dimensional quality annotations to support model training. It further enables export of the processed results to Apache Doris.
 
 **English** | [简体中文](README_zh.md)
 
@@ -40,7 +39,7 @@ It consumes raw long-form audio assets such as podcasts, interviews, video clips
 
 ### Introduction
 
-Xing-Audio-DataPipeline adopts centralized task management with distributed execution. Functional modules are decoupled and can be deployed independently, offering high extensibility. New processing steps can be added flexibly for rapid custom development.
+Xing-Audio-DataPipeline employs centralized task management coupled with distributed execution. Its functional stages are decoupled for independent execution, yielding high extensibility. New processing stages can be flexibly integrated to facilitate rapid custom development.
 
 <details>
 <summary><b>View the Stage flow tree</b></summary>
@@ -76,10 +75,10 @@ graph TD
 
 ### Architecture
 
-The architecture consists of two components: **centralized task management (single node)** and **distributed task execution (multiple worker nodes)**. Refer to [docs/architecture.md](docs/architecture.md) for further details.
+The architecture comprises two primary components: **centralized task management (single node)** and **distributed task execution (multiple worker nodes)**. Refer to [docs/architecture.md](docs/architecture.md) for further details.
 
-- **Redis for centralized task management**: Tasks circulate across five queues: pending, running, succeeded, failed, and timed-out. Supported operations include import/export, timeout scanning, timeout retry, failure retry, task suspension and resumption.
-- **Worker nodes for execution**: Each worker node pulls tasks from Redis proactively and pushes task status and error logs back to the task broker.
+- **Redis-based centralized task management**: Tasks are routed through five dedicated queues: todo, running, succeeded, failed, and timed-out. Supported functionalities include task import and export, timeout detection and retry, failure retry, as well as task suspension and resumption.
+- **Worker nodes for execution**: Each worker node actively fetches tasks from Redis and reports task statuses and error logs back to the task broker.
 
 ![Architecture Diagram](docs/images/architecture.png)
 
@@ -154,7 +153,7 @@ bash scripts/download_pretrained_models.sh
 bash scripts/download_pretrained_models.sh bytesep campplus
 ```
 
-> ⚠️ **Warning**: The default workflow fetches all model weights, including checkpoints restricted to research / non-commercial use (e.g., `htdemucs`, `voxblink2_samresnet100_ft`, `mms_fa`). Validate each model’s license before downloading. Licenses for upstream repositories under `third_party/` are defined in their own `LICENSE` files. The full model inventory is available at [docs/models.md](docs/models.md).
+> ⚠️ **Warning**: The default shell fetches all model weights, including checkpoints restricted to research / non-commercial use (e.g., `htdemucs`, `voxblink2_samresnet100_ft`, `mms_fa`). Validate each model’s license before downloading. Licenses for upstream repositories under `third_party/` are defined in their own `LICENSE` files. The full model inventory is available at [docs/models.md](docs/models.md).
 
 ### 3. Run a Demo
 
