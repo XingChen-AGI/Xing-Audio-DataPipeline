@@ -204,22 +204,22 @@ The pipeline consists of independently executable stages with explicit data depe
 
 ```mermaid
 flowchart TD
-    A["stage00_list: Audio inventory"] --> B["stage10_demucs / stage10_bytesep: Source separation"]
-    B --> C["stage11_resample_vad: Resampling and VAD (optional)"]
-    C --> D["stage20_spkdiar: Speaker diarization"]
-    D --> E["stage21_spkmap: Global speaker label mapping"]
-    E --> F["stage22_concat: Segment concatenation and boundary adjustment"]
-    F --> G["stage30_lid: Language identification"]
-    G --> H["stage31_ASR: Speech recognition"]
-    F --> I["stage40–44: Parallel audio quality annotation"]
-    H --> J["stage50_textsim: Text normalization and similarity"]
-    J --> K["stage51_ctc / ctc_bfa: Audio–text alignment"]
-    K --> L["stage52_punc: Punctuation correction"]
-    G --> M["stage60_merge: Merge annotations"]
+    A["stage00_list<br>Audio inventory"] --> B["stage10_demucs/stage10_bytesep<br>Source separation"]
+    B --> C["stage11_resample_vad<br>Resampling and VAD (optional)"]
+    C --> D["stage20_spkdiar<br>Speaker diarization"]
+    D --> E["stage21_spkmap<br>Global speaker label mapping"]
+    E --> F["stage22_concat<br>Segment concatenation and <br>boundary adjustment"]
+    F --> G["stage30_lid<br>Language identification"]
+    G --> H["stage31_ASR<br>Speech recognition"]
+    F --> I["stage40–44<br>Parallel audio quality annotation"]
+    H --> J["stage50_textsim<br>Text normalization and similarity"]
+    J --> K["stage51_ctc / ctc_bfa<br>Audio–text alignment"]
+    K --> L["stage52_punc<br>Punctuation correction"]
+    G --> M["stage60_merge<br>Merge annotations"]
     H --> M
     I --> M
     L --> M
-    M -.-> N["Optional sink: Apache Doris"]
+    M -.-> N["Optional sink<br>Apache Doris"]
 ```
 
 | Stage group | Function |
@@ -281,7 +281,7 @@ Consult the [configuration guide](docs/configuration.md) for the actual configur
 The Redis task manager provides status queries, failure export, retry, timeout scanning, and pause/resume controls. Set `TASK_NAME` to the task name for the dataset and stage you intend to manage. The example below targets the DNSMOS stage of `my-dataset`. Run commands from the core environment.
 
 ```bash
-TASK_NAME=my-dataset_stage41_dnsmos
+TASK_NAME=my-dataset_dnsmos
 
 # Inspect the queue status.
 python -m pipelines.cli redis --task_name "$TASK_NAME" --mode print_overview
