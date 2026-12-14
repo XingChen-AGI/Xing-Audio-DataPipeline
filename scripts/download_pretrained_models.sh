@@ -139,6 +139,7 @@ download_vendor_model() {
     mkdir -p "${target}"
     subdir_name="${repo_subdir##*/}"
     mv "${downloaded}" "${target}/${subdir_name}"
+    mv Xing-Audio-DialectASR/model/Xing-Audio-DialectASR    Xing-Audio-DialectASR/model/xing_audio_dialectasr 
     rm -rf "${tmp_dir}"
     echo "[DONE] ${vendor_name} 下载完成: ${target}"
 }
