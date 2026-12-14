@@ -1,19 +1,20 @@
 #!/bin/bash
 # ============================================================
-# 预训练模型下载脚本
-# 用法: bash scripts/download_pretrained_models.sh [模型名...]
+# 预训练模型下载脚本（BUG 修复版，不替换原 download_pretrained_models.sh）
+# 用法: bash scripts/download_pretrained_models_fixed.sh [模型名...]
 #   不指定模型名则下载全部
 # 可选模型:
 #   FireRedASR2-AED  FireRedLID  whisper_large_v3
 #   canary_qwen_25b  Qwen3-ASR-1.7B  MOSS-Transcribe-Diarize
 #   Xing-Audio-NVVASR      （vLLM checkpoint，HF 托管，下载到 pretrained_models/）
 #   Xing-Audio-DialectASR  （代码随仓库提供，权重下载到 Xing-Audio-DialectASR/model/）
-#   htdemucs  (Demucs HTDemucs 权重, 非 HuggingFace 托管)
+#   htdemucs  (Demucs HTdemucs 权重, 非 HuggingFace 托管)
 #   bytesep   (ByteDance ResUNet143_Subbandtime 权重, Zenodo 托管, 可商用)
 #   campplus  (WeSpeaker CAM++ 说话人 embedding ONNX, HuggingFace 托管, 可商用)
 #   dnsmos    (Microsoft DNSMOS ONNX 权重, GitHub 托管, CC BY 4.0)
+#   voxblink2_samresnet100_ft (WeSpeaker SimAM-ResNet100 ONNX,
+#              wenet.org.cn 官方源失效, 改用 HF 副本, 许可证受限)
 # ============================================================
-set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$(dirname "$SCRIPT_DIR")" && pwd)"
@@ -33,7 +34,7 @@ echo "[INFO] 下载目录: ${DEST_DIR}"
 
 # ===================== 模型定义 =====================
 # 格式: "目录名|HuggingFace模型ID"
-ALL_MODELS=(
+HuggingFace_MODELS=(
     "FireRedASR2-AED|FireRedTeam/FireRedASR2-AED"
     "FireRedLID|FireRedTeam/FireRedLID"
     "whisper_large_v3|openai/whisper-large-v3"
@@ -56,8 +57,8 @@ URL_MODELS=(
     "htdemucs|https://dl.fbaipublicfiles.com/demucs/hybrid_transformer/955717e8-8726e21a.th|955717e8-8726e21a.th"
     "bytesep|https://zenodo.org/records/5804160/files/resunet143_subbtandtime_vocals_8.7dB_500k_steps_v2.pth|resunet143_subbtandtime_vocals_8.7dB_500k_steps_v2.pth"
     "campplus|https://huggingface.co/Wespeaker/wespeaker-voxceleb-campplus/resolve/main/voxceleb_CAM%2B%2B.onnx|voxceleb_CAM++.onnx"
-    "dnsmos|https://raw.githubusercontent.com/microsoft/DNS-Challenge/master/DNSMOS/sig_bak_ovr.onnx|sig_bak_ovr.onnx"
-    "voxblink2_samresnet100_ft|https://wenet.org.cn/downloads?models=wespeaker&version=voxblink2_samresnet100_ft.onnx|voxblink2_samresnet100_ft.onnx"
+    "dnsmos|https://raw.githubusercontent.com/microsoft/DNS-Challenge/master/DNSMOS/DNSMOS/sig_bak_ovr.onnx|sig_bak_ovr.onnx"
+    "voxblink2_samresnet100_ft|https://huggingface.co/MCplayer/voxblink2_samresnet100_ft/resolve/main/models/voxblink2_samresnet100_ft/avg_model.onnx|voxblink2_samresnet100_ft.onnx"
     "squim|https://download.pytorch.org/torchaudio/models/squim_objective_dns2020.pth|squim_objective_dns2020.pth"
     "deepfilternet|https://huggingface.co/Gaurox/frameshift-models/resolve/main/deepfilternet3_onnx/enc.onnx|enc.onnx"
     "mms_fa/checkpoints|https://dl.fbaipublicfiles.com/mms/torchaudio/ctc_alignment_mling_uroman/model.pt|model.pt"
@@ -68,7 +69,7 @@ if [[ $# -gt 0 ]]; then
     SELECTED=("$@")
 else
     SELECTED=()
-    for entry in "${ALL_MODELS[@]}"; do
+    for entry in "${HuggingFace_MODELS[@]}"; do
         local_name="${entry%%|*}"
         SELECTED+=("$local_name")
     done
@@ -81,6 +82,9 @@ else
         SELECTED+=("$local_name")
     done
 fi
+
+# 下载失败汇总
+FAILED=()
 
 # ===================== 下载函数 =====================
 # HuggingFace 模型下载
@@ -95,7 +99,10 @@ download_model() {
     fi
 
     echo "[DOWNLOAD] ${local_name} <- ${hf_model_id}"
-    hf download "${hf_model_id}" --local-dir "${target}"
+    if ! hf download "${hf_model_id}" --local-dir "${target}"; then
+        echo "[ERROR] ${local_name} 下载失败: ${hf_model_id}" >&2
+        return 1
+    fi
     echo "[DONE] ${local_name} 下载完成: ${target}"
 }
 
@@ -117,7 +124,11 @@ download_vendor_model() {
     echo "[DOWNLOAD] ${vendor_name} <- ${hf_model_id}:${repo_subdir}"
     local tmp_dir
     tmp_dir="$(mktemp -d)"
-    hf download "${hf_model_id}" --local-dir "${tmp_dir}"
+    if ! hf download "${hf_model_id}" --local-dir "${tmp_dir}"; then
+        echo "[ERROR] ${vendor_name} 下载失败: ${hf_model_id}" >&2
+        rm -rf "${tmp_dir}"
+        return 1
+    fi
     local downloaded="${tmp_dir}/${repo_subdir}"
     if [[ ! -d "${downloaded}" ]]; then
         echo "[ERROR] ${vendor_name}: HF 仓库中未找到子目录 ${repo_subdir}" >&2
@@ -139,15 +150,25 @@ download_url_model() {
     local filename="$3"
     local target_dir="${DEST_DIR}/${local_name}"
     local target_file="${target_dir}/${filename}"
+    local user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
     mkdir -p "${target_dir}"
-    if [[ -f "${target_file}" ]]; then
+    if [[ -s "${target_file}" ]]; then
         echo "[SKIP] ${local_name} 已存在: ${target_file}"
         return 0
     fi
 
     echo "[DOWNLOAD] ${local_name} <- ${url}"
-    wget -q --show-progress -O "${target_file}" "${url}"
+    if ! curl -fSL --retry 3 --retry-delay 2 -A "${user_agent}" -o "${target_file}" "${url}"; then
+        echo "[ERROR] ${local_name} 下载失败: ${url}" >&2
+        rm -f "${target_file}"
+        return 1
+    fi
+    if [[ ! -s "${target_file}" ]]; then
+        echo "[ERROR] ${local_name} 下载后文件为空: ${target_file}" >&2
+        rm -f "${target_file}"
+        return 1
+    fi
     echo "[DONE] ${local_name} 下载完成: ${target_file}"
 }
 
@@ -156,11 +177,11 @@ for selected_name in "${SELECTED[@]}"; do
     found=false
 
     # 1. 匹配 HuggingFace 模型
-    for entry in "${ALL_MODELS[@]}"; do
+    for entry in "${HuggingFace_MODELS[@]}"; do
         local_name="${entry%%|*}"
         hf_model_id="${entry#*|}"
         if [[ "$local_name" == "$selected_name" ]]; then
-            download_model "$local_name" "$hf_model_id"
+            download_model "$local_name" "$hf_model_id" || FAILED+=("${local_name}")
             found=true
             break
         fi
@@ -174,7 +195,7 @@ for selected_name in "${SELECTED[@]}"; do
         url="${rest%%|*}"
         filename="${rest##*|}"
         if [[ "$local_name" == "$selected_name" ]]; then
-            download_url_model "$local_name" "$url" "$filename"
+            download_url_model "$local_name" "$url" "$filename" || FAILED+=("${local_name}")
             found=true
             break
         fi
@@ -190,7 +211,7 @@ for selected_name in "${SELECTED[@]}"; do
         repo_subdir="${rest2%%|*}"
         target_dir="${rest2##*|}"
         if [[ "$local_name" == "$selected_name" ]]; then
-            download_vendor_model "$local_name" "$hf_model_id" "$repo_subdir" "$target_dir"
+            download_vendor_model "$local_name" "$hf_model_id" "$repo_subdir" "$target_dir" || FAILED+=("${local_name}")
             found=true
             break
         fi
@@ -198,14 +219,22 @@ for selected_name in "${SELECTED[@]}"; do
 
     if [[ "$found" == false ]]; then
         echo "[WARN] 未知模型名: ${selected_name}，跳过"
-        echo "       可用模型: ${ALL_MODELS[@]//|*/ } ${URL_MODELS[@]//|*/ } ${VENDOR_MODELS[@]//|*/ }"
+        echo "       可用模型: ${HuggingFace_MODELS[@]//|*/ } ${URL_MODELS[@]//|*/ } ${VENDOR_MODELS[@]//|*/ }"
     fi
 done
 
 echo ""
 echo "============================================================"
 echo "  下载完成"
-echo "  目录: ${DEST_DIR}"
+echo "  目录: ${DEST_DIR}，只检查目标目录是否存在，请检查文件完整性"
 echo "  模型列表:"
 ls -1 "${DEST_DIR}" 2>/dev/null || echo "  (空)"
+if [[ ${#FAILED[@]} -gt 0 ]]; then
+    echo "  以下模型下载失败（请检查上方 [ERROR] 信息）:"
+    for name in "${FAILED[@]}"; do
+        echo "    - ${name}"
+    done
+    echo "============================================================"
+    exit 1
+fi
 echo "============================================================"

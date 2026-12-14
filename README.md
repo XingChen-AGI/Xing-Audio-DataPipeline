@@ -70,7 +70,7 @@ pip install -r requirements/requirements_xing_audio_dp.txt
 # vLLM-based ASR services (Whisper, Qwen3-ASR, MOSS-Transcribe-Diarize, NVVASR)
 conda create -n vllm_v23 -y python=3.12
 conda activate vllm_v23
-pip install -r requirements/requirements_vllm.txt
+pip install -r requirements/requirements_vllm.txt --extra-index-url https://wheels.vllm.ai/68b4a1d582818e67adc903bf1b8fc5a5447da2fa/cu129
 
 # ByteSep source separation backend
 conda create -n bytesep -y python=3.7
@@ -81,6 +81,9 @@ pip install bytesep==0.1.1
 conda create -n bfa -y python=3.12
 conda activate bfa
 pip install bournemouth-forced-aligner
+
+# search audio files
+apt install fd-find
 ```
 
 Install the dependencies for `third_party/Canary-Qwen-2.5b-vllm` and `third_party/FireRedASR2S` according to their respective documentation if you plan to use those components.
@@ -106,6 +109,9 @@ Configure the Redis connection in `conf/pipeline.yaml`. For a remote Redis serve
 > Some third-party checkpoints, including `htdemucs`, `voxblink2_samresnet100_ft`, and `mms_fa`, are restricted to research or non-commercial use. Review the [model inventory and licenses](docs/models.md) before downloading weights or deploying the pipeline commercially. The Apache 2.0 license for the core repository does not extend to all third-party models.
 
 ```bash
+# activate env
+conda activate xing_audio_dp
+
 # Download all models (only after reviewing their licenses).
 bash scripts/download_pretrained_models.sh
 

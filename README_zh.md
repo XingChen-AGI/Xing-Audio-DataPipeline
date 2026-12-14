@@ -70,7 +70,7 @@ pip install -r requirements/requirements_xing_audio_dp.txt
 # 基于 vLLM 的 ASR 服务（Whisper、Qwen3-ASR、MOSS-Transcribe-Diarize、NVVASR）
 conda create -n vllm_v23 -y python=3.12
 conda activate vllm_v23
-pip install -r requirements/requirements_vllm.txt
+pip install -r requirements/requirements_vllm.txt --extra-index-url https://wheels.vllm.ai/68b4a1d582818e67adc903bf1b8fc5a5447da2fa/cu129
 
 # ByteSep 音源分离后端
 conda create -n bytesep -y python=3.7
@@ -81,6 +81,9 @@ pip install bytesep==0.1.1
 conda create -n bfa -y python=3.12
 conda activate bfa
 pip install bournemouth-forced-aligner
+
+# 搜索音频文件使用
+apt install fd-find 
 ```
 
 如果需要使用 `third_party/Canary-Qwen-2.5b-vllm` 和 `third_party/FireRedASR2S`，请按照各自的文档安装依赖。
@@ -106,6 +109,9 @@ sudo systemctl enable redis-server
 > 部分第三方模型权重（如 `htdemucs`、`voxblink2_samresnet100_ft` 和 `mms_fa`）仅限研究或非商业用途。下载权重或进行商业部署前，请查阅[模型清单及许可证](docs/models.md)。核心代码仓库采用的 Apache 2.0 许可证并不适用于所有第三方模型。
 
 ```bash
+# 激活环境
+conda activate xing_audio_dp
+
 # 确认各模型的许可证后，下载全部模型
 bash scripts/download_pretrained_models.sh
 
@@ -117,7 +123,7 @@ bash scripts/download_pretrained_models.sh bytesep campplus
 
 ### 5. 运行示例
 
-激活管线核心环境，检查 `conf/pipeline.yaml` 中的数据路径和阶段配置，然后使用仓库中的测试音频运行示例：
+激活管线核心环境，检查 `conf/pipeline.yaml` 中的数据路径和阶段配置，将仓库中tests/assets/audio的绝对路径添加到配置`data_dirs.raw_dir`, 指定输出路径`data_dirs.output_base`, 然后使用仓库中的测试音频运行示例：
 
 ```bash
 conda activate xing_audio_dp

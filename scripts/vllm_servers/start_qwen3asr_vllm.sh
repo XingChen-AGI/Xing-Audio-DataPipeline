@@ -65,7 +65,7 @@ SERVER_IP="$(hostname -I | xargs)"
 PID_FILE="${SCRIPT_DIR}/vllm_qwen3asr_${SERVER_IP}.pid"
 LOG_DIR="${PROJECT_ROOT}/logs/vllm_servers/qwen3asr/${SERVER_IP}"
 LOG_FILE="${LOG_DIR}/server_$(date '+%Y%m%d').log"
-URL_DIR="${SCRIPT_DIR}/url_list_qwen3asr"
+URL_DIR="${{LOG_DIR}/url_list_qwen3asr"
 URL_FILE="${URL_DIR}/${SERVER_IP}"
 
 # ==================== 工具函数 ====================
