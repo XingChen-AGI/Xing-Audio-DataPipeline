@@ -1,0 +1,389 @@
+sink_db/doris/sink_age_gender_emotion.py
+  s_701fcc6e05f0d4::t_8047e112f432d9 49-50
+tests/stage60_merge/test_processor.py
+  s_1ed0bd77e45f19::t_a3c1fde8f5a456 297-305,312-313,335-336
+  s_701fcc6e05f0d4::t_3e1a84fa8d53e4 125-127,150-152
+  s_701fcc6e05f0d4::t_4f4195dfb73b4c 329-331
+  s_1ed0bd77e45f19::t_9a3e023b17e895 192-265
+  s_701fcc6e05f0d4::t_889920bb62c71e 286-287
+pipelines/stage40_squim/scheduler.py
+  s_6bc9594dbbfe8e::t_cebcb70cb088fb 56
+  s_6bc9594dbbfe8e::t_aa4e453d9cc765 45
+  s_6bc9594dbbfe8e::t_0359aea75ae05c 91
+  s_6bc9594dbbfe8e::t_3f04cce66e6ae1 30
+pipelines/stage21_spkmap/processor.py
+  h_b0e77b1a5b50eb 58,201
+docs/data_schema_zh.md
+  s_701fcc6e05f0d4::t_b9b2c4e9d0700a 74-76
+  s_1ed0bd77e45f19::t_8b593502ba73af 215-217
+  s_6bc9594dbbfe8e::t_995c5231cfe98f 146,152
+  s_701fcc6e05f0d4::t_285691e2cf00c1 264
+  s_701fcc6e05f0d4::t_f1871a9fff15aa 248
+  s_701fcc6e05f0d4::t_d127df86724254 272-274
+  s_1ed0bd77e45f19::t_17f4458a90242c 250
+  s_1ed0bd77e45f19::t_9229d8008dc472 104-107
+docs/models.md
+  s_d0aec63ed8ce30::t_b7e9422a6b1fa9 77,83-84
+  s_d0aec63ed8ce30::t_332813f2d1bc65 72,78-82,85-100
+  s_d0aec63ed8ce30::t_0fb594f516adae 56
+pipelines/stage52_punc/punc_corrector.py
+  h_b0e77b1a5b50eb 683,693,726
+pipelines/stage22_concat/run_concat.py
+  s_6bc9594dbbfe8e::t_da1f2f9f6f0152 33
+  h_b0e77b1a5b50eb 34
+  s_6bc9594dbbfe8e::t_1046a0334ad14f 103
+pipelines/stage41_dnsmos/scheduler.py
+  s_6bc9594dbbfe8e::t_71263336be29cb 56
+  s_6bc9594dbbfe8e::t_e7e8dbc93ca516 45
+  s_6bc9594dbbfe8e::t_5cd7552833a12a 91
+  s_6bc9594dbbfe8e::t_754b8fc830b0f3 30
+pipelines/core/stage_registry.py
+  s_6bc9594dbbfe8e::t_d87edec155a2e0 199,211,223,235,247
+  s_6bc9594dbbfe8e::t_d4ee6b59fcaec6 94,106
+  s_6bc9594dbbfe8e::t_41c38c9516e86b 378
+  s_6bc9594dbbfe8e::t_55d27545a3c7de 118,133,147,159,171,185
+docs/doris_install_guide_zh.md
+  s_e6d47ffcae6c15::t_ec3349f5a748c9 205
+pipelines/stage41_dnsmos/run_dnsmos.py
+  s_6bc9594dbbfe8e::t_7dfce60b690255 70
+  s_6bc9594dbbfe8e::t_2dfab790690978 33
+pipelines/stage22_concat/silence_adjust.py
+  h_b0e77b1a5b50eb 318,338,367,383
+tests/stage60_merge/test_processor_config.py
+  s_1ed0bd77e45f19::t_9accb883865d2e 18,36,40
+pipelines/stage43_energy/scheduler.py
+  s_6bc9594dbbfe8e::t_59af5d3f382274 55
+  s_6bc9594dbbfe8e::t_4af9827f9e014f 29
+  s_6bc9594dbbfe8e::t_be1863047d7c6d 84
+  s_6bc9594dbbfe8e::t_da851d84286464 44
+docs/stages_zh.md
+  s_6bc9594dbbfe8e::t_d3bbbfd8b1f2a2 321
+  s_6bc9594dbbfe8e::t_fed29b90fd78a5 167
+  s_1ed0bd77e45f19::t_f995d0b3bdc0c4 328
+  s_6bc9594dbbfe8e::t_7c275116659c6d 44
+  s_9e4afcd3cfea7b::t_b5bcec6999440b 211
+  s_d0aec63ed8ce30::t_6552fb7c0171d2 295
+  s_6bc9594dbbfe8e::t_03956232ef4dcc 157
+docs/configuration_zh.md
+  s_d0aec63ed8ce30::t_999d88a4b5b03f 263
+  s_d0aec63ed8ce30::t_ecbacc36efb35f 488-490
+  s_9e4afcd3cfea7b::t_567e02ac2c0945 167-193
+docs/configuration.md
+  s_d0aec63ed8ce30::t_e118cb524f0509 263
+  s_d0aec63ed8ce30::t_731256d0339605 490-493
+  s_9e4afcd3cfea7b::t_b8e5d0b3dc18a2 167-193
+  s_e6d47ffcae6c15::t_1be7d565aad171 299
+benchmark/README.md
+  s_9e4afcd3cfea7b::t_e49f6a528c5139 273
+pipelines/stage31_asr/canary/run_asr_canary.py
+  s_6bc9594dbbfe8e::t_b5f4e1cf16ea7d 32
+  s_6bc9594dbbfe8e::t_9cc1314b26cecc 73
+pipelines/stage31_asr/whisper/scheduler.py
+  s_6bc9594dbbfe8e::t_389aaf30e0ecc4 57
+  s_6bc9594dbbfe8e::t_aaf942e7216a51 31
+  s_6bc9594dbbfe8e::t_2a3f33b1b31d5f 92
+  s_6bc9594dbbfe8e::t_9a4c56ddfb7bb5 46
+pipelines/stage31_asr/qwen3asr/run_asr_qwen3asr.py
+  s_6bc9594dbbfe8e::t_6520b64e2ade6b 32
+  s_6bc9594dbbfe8e::t_0315d9b828dacd 78
+docs/architecture_zh.md
+  s_6bc9594dbbfe8e::t_3b9c0bbabd86ab 168-169
+  s_6bc9594dbbfe8e::t_b8188e900ea79d 65
+sink_db/doris/sink.py
+  s_701fcc6e05f0d4::t_38bd5ac389f53a 182-183
+pipelines/stage10_bytesep/processor.py
+  s_9e4afcd3cfea7b::t_d1b3bd807b516b 257,264
+  s_9e4afcd3cfea7b::t_6381c8ec6e3d7a 16,28-29,33-57
+  s_9e4afcd3cfea7b::t_7696f80d9a29f0 58
+sink_db/doris/schema.sql
+  s_701fcc6e05f0d4::t_ea87b2e7fe3977 76-87
+  s_701fcc6e05f0d4::t_56586d830f3b53 33-34
+pipelines/stage44_dfnsnr/dfnsnr_steps.py
+  s_223afb51b19176::t_a64ebc18ff1281 76-78
+requirements/requirements_bfa.txt
+  h_b0e77b1a5b50eb 1-6
+README.md
+  h_b0e77b1a5b50eb 65,70,78,80,83,85,89,109,119,134,365
+  s_6bc9594dbbfe8e::t_c78c15770c2a07 366
+scripts/vllm_servers/start_nvvasr_vllm.sh
+  h_b0e77b1a5b50eb 69
+scripts/vllm_servers/start_moss_vllm.sh
+  h_b0e77b1a5b50eb 7,75
+pipelines/stage30_lid/scheduler.py
+  s_6bc9594dbbfe8e::t_b09e33974acdaf 30,45,56
+  s_6bc9594dbbfe8e::t_ff5e84feef65e0 91
+pipelines/stage43_energy/run_energy.py
+  s_6bc9594dbbfe8e::t_2e7504426fbfae 76
+  s_6bc9594dbbfe8e::t_314c011c336190 42
+tests/integration/test_pipeline_roundtrip.py
+  s_6bc9594dbbfe8e::t_010a4afd6989f9 245
+  s_6bc9594dbbfe8e::t_581beadcf26d02 246
+requirements/requirements_bytesep.txt
+  h_b0e77b1a5b50eb 1-3
+pipelines/stage31_asr/dialectasr/scheduler.py
+  s_6bc9594dbbfe8e::t_a1cd16c1b7bc5f 34
+  s_6bc9594dbbfe8e::t_7ca4ef325b185f 60
+  s_6bc9594dbbfe8e::t_e11d50c01c2158 95
+  s_6bc9594dbbfe8e::t_d5910c76816d7a 49
+pipelines/core/config_schema.py
+  s_9e4afcd3cfea7b::t_41badfa2e7acd5 22-44
+  s_9e4afcd3cfea7b::t_f367c374d146ab 411
+  s_d0aec63ed8ce30::t_709412ba0637af 390-391
+pipelines/stage51_ctc_bfa/bfa_align/pipeline.py
+  s_70f4a4718f91e1::t_da4cf94bf0291a 42-45
+  s_d0aec63ed8ce30::t_199657dcc355e8 18
+  s_70f4a4718f91e1::t_e013997f7b4a2e 136-137
+  s_d0aec63ed8ce30::t_ac22722cf5ae5c 203-209,218-219,225-226
+  s_70f4a4718f91e1::t_8e7c38a10f134f 119
+  s_70f4a4718f91e1::t_f9d5ed4e9e51ea 94-118
+  s_70f4a4718f91e1::t_fe449f5d451c0f 20
+  s_d0aec63ed8ce30::t_b55b8ce04bc054 234,239-241,247
+  s_70f4a4718f91e1::t_3f1546b5febd80 120-135
+  s_70f4a4718f91e1::t_0aded572ade313 349,352-355,357-361,365,376-394,427,439-445,447-478,480-484,486-490,492-500,502-509,511-517,536,538-540,546-586
+  s_70f4a4718f91e1::t_7b6f03cf787066 518-519,528-534
+  s_70f4a4718f91e1::t_6a687edd7c3e8e 141-146,148-149
+  s_70f4a4718f91e1::t_e3c6724dfd6159 520-521,523-525,527
+  s_70f4a4718f91e1::t_df3ea92a33611a 479
+docs/stages.md
+  s_6bc9594dbbfe8e::t_52b370fe8c7653 44
+  s_6bc9594dbbfe8e::t_a24930d2e09b2d 167
+  s_1ed0bd77e45f19::t_d59a00c0e16a20 328
+  s_9e4afcd3cfea7b::t_c2b3dd7c8c49ef 211
+  s_6bc9594dbbfe8e::t_809cc050b0a7bb 321
+  s_d0aec63ed8ce30::t_b8055a566edef7 295
+  s_6bc9594dbbfe8e::t_088ec64dd1514b 157
+pipelines/stage44_dfnsnr/scheduler.py
+  s_6bc9594dbbfe8e::t_2bbc55a13bc574 47
+  s_6bc9594dbbfe8e::t_e1888476a69df2 58
+  s_6bc9594dbbfe8e::t_6ab3c1a8ef0340 32
+  s_6bc9594dbbfe8e::t_fba14187fc0a8a 87
+tests/stage30_lid/conftest.py
+  s_6bc9594dbbfe8e::t_3ed72277f1a1a7 5-9,26-36,46-48
+.gitignore
+  h_b0e77b1a5b50eb 60-61
+docs/data_schema.md
+  s_1ed0bd77e45f19::t_618f2b6b176b50 250
+  s_1ed0bd77e45f19::t_c1af9530e1d042 104-107
+  s_701fcc6e05f0d4::t_b0808a9599a94d 248
+  s_1ed0bd77e45f19::t_4f3462c5fd13a7 215-217
+  s_701fcc6e05f0d4::t_804acd4b003a37 272-274
+  s_701fcc6e05f0d4::t_5c6ef1502789a5 74-76
+  s_6bc9594dbbfe8e::t_aea02d576e56da 146,152
+  s_701fcc6e05f0d4::t_b4d4b5e305b19c 264
+docs/architecture.md
+  s_6bc9594dbbfe8e::t_b965ab325cd078 175-176
+  s_6bc9594dbbfe8e::t_ef5320b01678f1 66
+tests/stage51_ctc_bfa/test_run_ctc_bfa.py
+  s_d0aec63ed8ce30::t_17423f496e2fc3 70-71,73
+  s_d0aec63ed8ce30::t_8ad214ef3634a2 99-100
+pipelines/stage20_spkdiar/spkdiar_steps.py
+  h_b0e77b1a5b50eb 224-225,228
+pipelines/stage22_concat/processor.py
+  h_b0e77b1a5b50eb 137,144,148-149,152,166
+pipelines/stage51_ctc_bfa/run_ctc_bfa.py
+  s_d0aec63ed8ce30::t_4156adbe28e04b 51
+  s_d0aec63ed8ce30::t_9b5962ff54d657 72-76,83-84
+pipelines/stage31_asr/nvvasr/run_asr_nvvasr.py
+  s_6bc9594dbbfe8e::t_8b9a518694a627 32
+  s_6bc9594dbbfe8e::t_ea306370400b45 78
+pipelines/stage31_asr/canary/scheduler.py
+  s_6bc9594dbbfe8e::t_c96124a1290a81 92
+  s_6bc9594dbbfe8e::t_43dd64b0d77db7 46
+  s_6bc9594dbbfe8e::t_40f2cc6a3c4504 57
+  s_6bc9594dbbfe8e::t_5522085f66ef77 31
+pipelines/stage22_concat/scheduler.py
+  s_6bc9594dbbfe8e::t_8eaf684fec288b 35,50,61
+  h_b0e77b1a5b50eb 51,87-88,95
+  s_6bc9594dbbfe8e::t_6435066fd45277 86
+pipelines/core/audio_tools.py
+  s_9e4afcd3cfea7b::t_686ad4abbfc2d9 238,245-252,254,258-267,269,271,280,291,293-335,342-346,351-354,356,359-361,363-365
+  s_9e4afcd3cfea7b::t_c28a112b09ccc8 272-278
+  s_9e4afcd3cfea7b::t_f57eab874b67c5 239-243,253,255-257,268,270,279,281-290,292,341
+  s_9e4afcd3cfea7b::t_44929dccd6b775 244
+pipelines/stage22_concat/stat_concat.py
+  s_6bc9594dbbfe8e::t_cd553fd016fbc2 5-6
+pipelines/stage44_dfnsnr/run_dfnsnr.py
+  s_6bc9594dbbfe8e::t_d64372dcbf6a80 82
+  s_6bc9594dbbfe8e::t_68f4308980d15e 42
+tests/stage51_ctc_bfa/test_processor_config.py
+  s_d0aec63ed8ce30::t_5c6076e50641d9 56-62,75-80
+tests/stage51_ctc_bfa/test_bfa_align_mapping.py
+  s_70f4a4718f91e1::t_029540fdb039d4 188
+  s_70f4a4718f91e1::t_747b900bbf1604 1-143,147-148,151-153,170-187,189
+  s_70f4a4718f91e1::t_4910758693af4a 144-146,149-150,154-169
+pipelines/stage31_asr/frdasr/run_asr_frdasr.py
+  s_6bc9594dbbfe8e::t_37a7d91574b26d 33
+  s_6bc9594dbbfe8e::t_041b108588573f 85
+pipelines/stage51_ctc_bfa/processor.py
+  s_d0aec63ed8ce30::t_0461f9e5eb68eb 91-92
+  s_d0aec63ed8ce30::t_7ee935a685590d 51-53,61-62
+pipelines/stage31_asr/nvvasr/processor.py
+  h_b0e77b1a5b50eb 107
+pipelines/stage31_asr/frdasr/scheduler.py
+  s_6bc9594dbbfe8e::t_c97ab718a04657 33
+  s_6bc9594dbbfe8e::t_85b4dfc96124c9 59
+  s_6bc9594dbbfe8e::t_c1ea0007439553 94
+  s_6bc9594dbbfe8e::t_6b0d02d2cf06df 48
+pipelines/stage31_asr/dialectasr/run_asr_dialectasr.py
+  s_6bc9594dbbfe8e::t_55cd7027691817 139
+  s_6bc9594dbbfe8e::t_e9cce72a575b0f 83
+tests/doris_sink/doris/test_sink.py
+  s_701fcc6e05f0d4::t_7213acbf1e17db 1-99
+pipelines/stage20_spkdiar/scheduler.py
+  h_b0e77b1a5b50eb 69,73,77-79,85
+scripts/vllm_servers/start_whisper_vllm.sh
+  h_b0e77b1a5b50eb 69
+pipelines/stage21_spkmap/scheduler.py
+  h_b0e77b1a5b50eb 91,95-96
+pipelines/stage31_asr/nvvasr/scheduler.py
+  s_6bc9594dbbfe8e::t_7a4ee001790230 49
+  s_6bc9594dbbfe8e::t_5841ac572b56cb 60
+  s_6bc9594dbbfe8e::t_d2564423f0dcbb 34
+  s_6bc9594dbbfe8e::t_bad4a8531d163c 95
+conf/pipeline.yaml.example
+  s_d0aec63ed8ce30::t_6aaa1d01cd67b2 431-433
+  h_b0e77b1a5b50eb 23,82-83,118,155,167,186-187
+  s_9e4afcd3cfea7b::t_eaf54bbd9240bd 122-146
+scripts/run_task_manager.sh
+  h_b0e77b1a5b50eb 180
+pipelines/stage30_lid/run_lid.py
+  s_6bc9594dbbfe8e::t_ccad9b5bfd9826 78
+  s_6bc9594dbbfe8e::t_ee31534d25554a 33
+scripts/vllm_servers/start_qwen3asr_vllm.sh
+  h_b0e77b1a5b50eb 68
+pipelines/stage31_asr/whisper/run_asr_whisper.py
+  s_6bc9594dbbfe8e::t_d949c86dc553a2 32
+  s_6bc9594dbbfe8e::t_855b7e967b6851 75
+tests/core/test_audio_tools_pure.py
+  s_9e4afcd3cfea7b::t_339c9cf0305b56 135-139,141,152-153,161,168-169,171-172,182,185-188,191-193,206,209-212,223-226,233-234,243,248-250,252,259-261,270-272,284-285,289,316-326,331-332,335-337
+  s_9e4afcd3cfea7b::t_a90aebaff821cb 5,22,24
+  s_9e4afcd3cfea7b::t_504a7165894832 199
+  s_9e4afcd3cfea7b::t_d690f7af866530 230-232
+  s_9e4afcd3cfea7b::t_23c3fbcc3b0722 140,142-151,158,173-174,177-178,184,194-198,200-205,208,213-222,235,244-245,257,266-268,277-280,290-298,302-315,329
+  s_9e4afcd3cfea7b::t_5bd75c77ea052c 154-157,159-160,162-167,170,175-176,179-181,183,189-190,207,227-229,236-242,246-247,251,253-256,258,262-265,269,273-276,281-283,286-288,299-301,327-328,330,333-334
+  s_9e4afcd3cfea7b::t_0eedcedf28a020 338-339
+scripts/download_pretrained_models.sh
+  s_9e4afcd3cfea7b::t_ee937f07cd746b 12-13
+  s_d0aec63ed8ce30::t_44f9617ea5cd0a 202
+  s_9e4afcd3cfea7b::t_a34a0822a4b182 182-186,194,196-201,204,209-210,212,223,227
+  s_9e4afcd3cfea7b::t_e6be0597f17fc9 339-342
+  s_d0aec63ed8ce30::t_ce33df315f3d12 18-20
+  s_d0aec63ed8ce30::t_44dae812ad6243 243-314
+  s_9e4afcd3cfea7b::t_56a8a466c0cb33 187-193,195,203,205-208,211,213-222,224-226,228-242
+  s_d0aec63ed8ce30::t_7bfc340ddc70c8 4-5
+  s_d0aec63ed8ce30::t_a6eeb0af088760 88-89
+  s_d0aec63ed8ce30::t_beb811596c4cc1 363-369,373
+tests/core/test_config_schema.py
+  s_d0aec63ed8ce30::t_4c7e578ff95813 359-360
+  s_9e4afcd3cfea7b::t_6ef0086fda2b59 412-421
+  s_9e4afcd3cfea7b::t_2421776aa6332c 571-582
+pipelines/stage40_squim/run_squim.py
+  s_6bc9594dbbfe8e::t_48cb17e73fd38a 33
+  s_6bc9594dbbfe8e::t_a32bb4fe87620a 71
+sink_db/doris/schema.py
+  s_701fcc6e05f0d4::t_635a6f5b499632 21-22
+docs/models_zh.md
+  s_d0aec63ed8ce30::t_067920d58cf235 77,83-84
+  s_d0aec63ed8ce30::t_64f421e89034d9 56
+  s_d0aec63ed8ce30::t_d4820e1e000201 72,78-82,85-100
+pipelines/stage00_list/build_task_list.py
+  h_b0e77b1a5b50eb 367
+scripts/vllm_servers/start_canary_vllm.sh
+  h_b0e77b1a5b50eb 69
+pipelines/stage60_merge/processor.py
+  s_1ed0bd77e45f19::t_d255e5b4b49623 49
+  s_1ed0bd77e45f19::t_517de95a57b2b5 277,285
+  s_1ed0bd77e45f19::t_5f418bc8792aec 313,317-325
+  s_1ed0bd77e45f19::t_37700fad6e51a4 79-95
+  s_1ed0bd77e45f19::t_a499ddeee0e20b 56-57
+  s_701fcc6e05f0d4::t_1a97f6f182c87d 296-298
+  s_1ed0bd77e45f19::t_ca0f8b0de0c893 39-41
+  s_1ed0bd77e45f19::t_e71e3d5fb54f77 5-6
+  s_1ed0bd77e45f19::t_a509f11d5b9ab4 242-249,254
+  s_1ed0bd77e45f19::t_31ccda80077c18 326
+pipelines/stage31_asr/qwen3asr/scheduler.py
+  s_6bc9594dbbfe8e::t_e8ad85e7d19f68 31
+  s_6bc9594dbbfe8e::t_1c5cbaf03ea6f5 57
+  s_6bc9594dbbfe8e::t_562742aad5bbb9 92
+  s_6bc9594dbbfe8e::t_31095d53162737 46
+README_zh.md
+  h_b0e77b1a5b50eb 11,78,83,89,91,109,119,134,166,252,270,283,310,338,365,372,387,396,408,438-446,499
+  s_6bc9594dbbfe8e::t_5b296c166f1b65 366
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.14",
+  "base_commit_sha": "19eb4d7828bcaee05fa19a945b818ec58e1ba313",
+  "prompts": {},
+  "humans": {
+    "h_b0e77b1a5b50eb": {
+      "author": "Xing-Audio <songyd@chinatelecom.cn>"
+    }
+  },
+  "sessions": {
+    "s_1ed0bd77e45f19": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0fea3ff7-17c8-48c9-8f34-a9b099642f4a",
+        "model": "glm-5.3"
+      },
+      "human_author": "Xing-Audio <songyd@chinatelecom.cn>"
+    },
+    "s_223afb51b19176": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "48e56b38-67c2-4667-824e-b8e331e8b63c",
+        "model": "glm-5.3"
+      },
+      "human_author": "Xing-Audio <songyd@chinatelecom.cn>"
+    },
+    "s_6bc9594dbbfe8e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "07012916-7745-45df-9e35-3ccb9e41265a",
+        "model": "glm-5.3"
+      },
+      "human_author": "Xing-Audio <songyd@chinatelecom.cn>"
+    },
+    "s_701fcc6e05f0d4": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "50dd9863-9b2f-486c-829e-5b4d6b4dcf0f",
+        "model": "glm-5.3"
+      },
+      "human_author": "Xing-Audio <songyd@chinatelecom.cn>"
+    },
+    "s_70f4a4718f91e1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "29254a85-36a7-46ad-9637-9ae2e4e94e47",
+        "model": "glm-5.3"
+      },
+      "human_author": "Xing-Audio <songyd@chinatelecom.cn>"
+    },
+    "s_9e4afcd3cfea7b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6901c268-0d14-426a-be2c-6af3d9014db4",
+        "model": "glm-5.3"
+      },
+      "human_author": "Xing-Audio <songyd@chinatelecom.cn>"
+    },
+    "s_d0aec63ed8ce30": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d7c90ec5-6665-4d53-a31d-8940aa07c7f6",
+        "model": "glm-5.3"
+      },
+      "human_author": "Xing-Audio <songyd@chinatelecom.cn>"
+    },
+    "s_e6d47ffcae6c15": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "157531ff-9b59-4997-89ed-3996e0beef18",
+        "model": "glm-5.3"
+      },
+      "human_author": "Xing-Audio <songyd@chinatelecom.cn>"
+    }
+  }
+}
