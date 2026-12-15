@@ -15,6 +15,7 @@ class TestConfigDefaults:
         assert cfg.stage_dirs == {}
         assert cfg.main_stage == "stage52_punc"
         assert cfg.sr_dur_stage == ""
+        assert cfg.nvvasr_stage == "stage31_asr/nvvasr"
 
     def test_is_frozen(self):
         cfg = MergeAnnotationsProcessorConfig(raw_dir="/r", output_base="/o")
@@ -32,6 +33,8 @@ class TestConfigDefaults:
             stage_dirs=stage_dirs,
             main_stage="stage52_punc",
             sr_dur_stage="stage10_demucs",
+            nvvasr_stage="",
         )
         assert cfg.stage_dirs == stage_dirs
         assert cfg.sr_dur_stage == "stage10_demucs"
+        assert cfg.nvvasr_stage == ""

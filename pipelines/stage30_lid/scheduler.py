@@ -27,7 +27,7 @@ class FireRedLIDPipelineRunner(RedisProcessTaskRunner):
         fail_log_path: Path,
         processor_config: FireRedLIDProcessorConfig,
         raw_dir: str,
-        spkmap_dir: str,
+        seg_dir: str,
         save_dir: str,
         mail_config: dict[str, Any] | None = None,
         log_path: Path | None = None,
@@ -42,7 +42,7 @@ class FireRedLIDPipelineRunner(RedisProcessTaskRunner):
             fail_log_path: 失败日志文件路径。
             processor_config: FireRedLID 处理器配置，透传给子进程内的 FireRedLIDProcessor。
             raw_dir: 原始音频目录。
-            spkmap_dir: step3.2 输出目录。
+            seg_dir: segment 切片信息目录（stage22_concat 输出）。
             save_dir: 结果保存目录。
             mail_config: 邮件告警配置。
         """
@@ -53,7 +53,7 @@ class FireRedLIDPipelineRunner(RedisProcessTaskRunner):
         self._processor: FireRedLIDProcessor | None = None
         self._processor_config = processor_config
         self.raw_dir = raw_dir
-        self.spkmap_dir = spkmap_dir
+        self.seg_dir = seg_dir
         self.save_dir = save_dir
 
     def process_single_task(
@@ -88,6 +88,6 @@ class FireRedLIDPipelineRunner(RedisProcessTaskRunner):
             replace_raw_dir(raw_audio_path, self.raw_dir, self.save_dir).with_suffix(".jsonl")
         )
         task_json["seg_path"] = str(
-            replace_raw_dir(raw_audio_path, self.raw_dir, self.spkmap_dir).with_suffix(".jsonl")
+            replace_raw_dir(raw_audio_path, self.raw_dir, self.seg_dir).with_suffix(".jsonl")
         )
         return self._processor.process(task_json)

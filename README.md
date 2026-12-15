@@ -62,12 +62,12 @@ cp conf/pipeline.yaml.example conf/pipeline.yaml
 The pipeline integrates models with different Python and package requirements. Use separate Conda environments for the pipeline and the backends you intend to run.
 
 ```bash
-# Core pipeline
+# Core pipeline environment
 conda create -n xing_audio_dp -y python=3.12
 conda activate xing_audio_dp
 pip install -r requirements/requirements_xing_audio_dp.txt
 
-# vLLM-based ASR services (Whisper, Qwen3-ASR, MOSS-Transcribe-Diarize, NVVASR)
+# vLLM-based model service (Whisper, Qwen3-ASR, MOSS-Transcribe-Diarize, NVVASR)
 conda create -n vllm_v23 -y python=3.12
 conda activate vllm_v23
 pip install -r requirements/requirements_vllm.txt --extra-index-url https://wheels.vllm.ai/68b4a1d582818e67adc903bf1b8fc5a5447da2fa/cu129
@@ -75,18 +75,18 @@ pip install -r requirements/requirements_vllm.txt --extra-index-url https://whee
 # ByteSep source separation backend
 conda create -n bytesep -y python=3.7
 conda activate bytesep
-pip install bytesep==0.1.1
+pip install -r requirements/requirements_bytesep.txt
 
-# Bournemouth Forced Aligner backend
+# Bournemouth Forced Aligner forced alignment backend
 conda create -n bfa -y python=3.12
 conda activate bfa
-pip install bournemouth-forced-aligner
+pip install -r requirements/requirements_bfa.txt
 
-# search audio files
-apt install fd-find
+# Utility for searching audio files
+apt install fd-find 
 ```
 
-Install the dependencies for `third_party/Canary-Qwen-2.5b-vllm` and `third_party/FireRedASR2S` according to their respective documentation if you plan to use those components.
+Install the dependencies for `third_party/Canary-Qwen-2.5b-vllm` and `third_party/FireRedASR2S` according to their respective documentation if you plan to use those components. Install redis by `pip install redis==7.4.0`.
 
 In `conf/pipeline.yaml`, set `env.conda_activate_script` to the Conda activation script on your system and configure `stages.<key>.conda_env` for each enabled stage. See the [configuration guide](docs/configuration.md) and [model inventory](docs/models.md) for backend-specific requirements.
 
@@ -106,7 +106,7 @@ Configure the Redis connection in `conf/pipeline.yaml`. For a remote Redis serve
 ### 4. Download model weights
 
 > [!IMPORTANT]
-> Some third-party checkpoints, including `htdemucs`, `voxblink2_samresnet100_ft`, and `mms_fa`, are restricted to research or non-commercial use. Review the [model inventory and licenses](docs/models.md) before downloading weights or deploying the pipeline commercially. The Apache 2.0 license for the core repository does not extend to all third-party models.
+> Some third-party checkpoints, including `htdemucs`, `voxblink2_samresnet100_ft`, and `mms_fa`, are restricted to research or non-commercial use. Review the [model inventory](docs/models.md) before downloading weights or deploying the pipeline commercially. The Apache 2.0 license for the core repository does not extend to all third-party models or code.
 
 ```bash
 # activate env
@@ -116,7 +116,7 @@ conda activate xing_audio_dp
 bash scripts/download_pretrained_models.sh
 
 # Alternatively, download selected models; existing files are skipped.
-bash scripts/download_pretrained_models.sh bytesep campplus
+bash scripts/download_pretrained_models.sh FireRedASR2-AED
 ```
 
 The selected models must match the enabled stages and backends in your configuration. The selective download example is not a complete model setup for an end-to-end run.
@@ -131,7 +131,7 @@ conda activate xing_audio_dp
 # Generate the audio inventory and initialize task queues.
 bash scripts/run_task_manager.sh \
     --dataset testdata \
-    --search_roots "$PWD/tests/assest/audio"
+    --search_roots "$PWD/tests/assets/audio"
 
 # Execute the configured pipeline.
 bash scripts/run_pipeline.sh --dataset testdata
@@ -362,7 +362,8 @@ The pipeline uses a JSONL audio inventory and stage-specific artifact directorie
 <output_base>/
 ├── my-dataset.jsonl       # Default inventory location, unless overridden
 ├── stage10_demucs/
-├── stage20_spkdiar/
+├── stage21_spkmap/        # global speaker rttm result (.raw.jsonl .jsonl)
+├── stage22_concat/        # Final segment documents
 ├── ...                    # Other enabled stage directories
 ├── stage60_merge/         # Merged annotation results
 └── statis/                # Statistics, after running run_stat.sh

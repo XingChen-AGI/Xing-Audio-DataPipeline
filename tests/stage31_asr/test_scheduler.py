@@ -111,7 +111,7 @@ def _build_runner(engine: str, meta: dict[str, Any], tmp_path: Path) -> tuple[An
         fail_log_path=tmp_path / "fail.log",
         processor_config=cfg,
         raw_dir=str(tmp_path / "raw"),
-        spkmap_dir=str(tmp_path / "spkmap"),
+        seg_dir=str(tmp_path / "seg"),
         save_dir=str(tmp_path / "save"),
     )
     mock_proc = MagicMock()
@@ -182,7 +182,7 @@ class TestSaveSegPathAssembly:
         task: dict[str, Any] = {"raw_audio_path": raw, "source_audio_path": "/o/a.wav"}
         runner.process_single_task(task)
         assert task["save_path"] == str(tmp_path / "save" / "sub" / "a.jsonl")
-        assert task["seg_path"] == str(tmp_path / "spkmap" / "sub" / "a.jsonl")
+        assert task["seg_path"] == str(tmp_path / "seg" / "sub" / "a.jsonl")
 
     def test_save_seg_share_relative_subpath_only_root_differs(
         self, engine: str, meta: dict[str, Any], tmp_path: Path
@@ -193,7 +193,7 @@ class TestSaveSegPathAssembly:
         passed = _mock.process.call_args[0][0]
         rel = Path(raw).relative_to(Path(runner.raw_dir)).with_suffix(".jsonl")
         assert Path(passed["save_path"]).relative_to(Path(runner.save_dir)) == rel
-        assert Path(passed["seg_path"]).relative_to(Path(runner.spkmap_dir)) == rel
+        assert Path(passed["seg_path"]).relative_to(Path(runner.seg_dir)) == rel
 
     def test_non_prefixed_raw_handled_per_wraps(
         self, engine: str, meta: dict[str, Any], tmp_path: Path
@@ -265,7 +265,7 @@ class TestLazyEngineInit:
             fail_log_path=tmp_path / "f.log",
             processor_config=cfg,
             raw_dir=str(tmp_path / "raw"),
-            spkmap_dir=str(tmp_path / "spkmap"),
+            seg_dir=str(tmp_path / "seg"),
             save_dir=str(tmp_path / "save"),
         )
 
@@ -295,7 +295,7 @@ class TestLazyEngineInit:
             fail_log_path=tmp_path / "f.log",
             processor_config=cfg,
             raw_dir=str(tmp_path / "raw"),
-            spkmap_dir=str(tmp_path / "spkmap"),
+            seg_dir=str(tmp_path / "seg"),
             save_dir=str(tmp_path / "save"),
         )
         mock_cls = MagicMock()

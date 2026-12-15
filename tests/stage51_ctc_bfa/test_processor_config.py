@@ -53,7 +53,13 @@ class TestProcessorInit:
 
     def test_get_aligner_lazy_loads(self, monkeypatch: pytest.MonkeyPatch):
         cfg = BfaTokenTimestampProcessorConfig(
-            preset="en-us", duration_max=30.0, batch_size=4, field=["f"], device="cpu"
+            preset="en-us",
+            duration_max=30.0,
+            batch_size=4,
+            field=["f"],
+            device="cpu",
+            model_dir="/models/bfa",
+            g2p_model_dir="/models/bfa/g2p",
         )
         proc = BfaTokenTimestampProcessor(cfg)
         mock_aligner = MagicMock()
@@ -66,5 +72,10 @@ class TestProcessorInit:
 
         assert result is mock_aligner
         mock_cls.assert_called_once_with(
-            device="cpu", preset="en-us", duration_max=30.0, batch_size=4
+            device="cpu",
+            preset="en-us",
+            duration_max=30.0,
+            batch_size=4,
+            model_dir="/models/bfa",
+            g2p_model_dir="/models/bfa/g2p",
         )

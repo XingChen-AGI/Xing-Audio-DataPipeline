@@ -20,7 +20,7 @@ data_dirs:
   # 原始音频根目录（与数据集相关，可被命令行 --raw_dir 覆盖）,建议在此统一配置。
   raw_dir: /path/to/raw/audio/
   # 所有产物（各 stage 输出）的根目录
-  # 各 stage 输出目录 = ${output_base}/${stage_name}/
+  # 各 stage 输出目录 = ${output_base}/${stage_name}/（如 stage21_spkmap/、stage22_concat/、stage30_lid/）
   # 各 stage 输出目录替换raw_dir获得完整路径，要求两者都是绝对路径中前缀路径。
   output_base: /path/to/output/
   # 任务列表 JSONL 路径（stage00 生成、Redis 导入、stat 统计共用）
@@ -79,8 +79,8 @@ stages:
 # Redis 任务队列配置
 redis:
   connect_conf:
-    host: 127.0.0.1
-    port: 6379
+    host: x.x.x.x
+    port: xxxx
     decode_responses: true
     socket_timeout: 8
     socket_connect_timeout: 3
@@ -115,9 +115,34 @@ pretrained_models:
   dir: ./pretrained_models
 
 # 运行参数（run_task_manager.sh 和 run_pipeline.sh 共享，CLI 参数可覆盖）
-# 管线中使用哪几个 asr 模型，具体使用哪个模型由语种决定
+# 管线中使用哪几个 asr 模型，具体使用哪个模型由语种决定，nvvasr本质是副语言标注，所有语种都使用，按照asr方式调用。
 run:
   asr_engines: canary,whisper,frdasr,dialectasr,qwen3asr,nvvasr
+
+# 语种 → ASR 模型映射（pipelines/core/audio_tools.py::lang_to_model() 加载）
+# 匹配优先级: en → 普通话别名 → zh+方言 → fallback
+lang_model:
+  # 视为普通话的语种标识，命中即使用 models.mandarin 组合
+  mandarin_aliases:
+    - zh
+    - zh mandarin
+    - mandarin
+  # 支持的中文方言代码（前缀 "zh " 组合生效，如 "zh yue"，与 stage30 FireRedLID 输出保持一致）
+  dialects:
+    - yue
+    - wu
+    - min
+    - north
+    - xinan
+    - xiang
+    - bo
+  # 各语种类别的 ASR 模型列表（有序，首位为主选模型）
+  # 模型名需与 stage50_textsim::MODEL_NAME_TO_ASR_SUBDIR 的 key 一致
+  models:
+    mandarin: [fireredasr2aed, qwen3asr]
+    dialect: [dialectasr, qwen3asr]
+    en: [canary_qwen2.5b, whisper_large_v3]
+    fallback: [whisper_large_v3, qwen3asr]
 
 
 
@@ -127,7 +152,7 @@ run:
 # demucs:  HTDemucs 模型，MIT 许可证（非商用），分离效果略优，4-stem 分离
 # bytesep: ByteDance ResUNet143_Subbandtime，Apache 2.0 + CC BY 4.0（可商用），2-stem 分离
 source_separation:
-  backend: demucs  # 可选: demucs | bytesep
+  backend: demucs  # 可选: demucs | bytesep # bytesep官方适配torch版本太低，兼容性较差，且本仓库未对其进行调优。
 
 # stage21: 说话人 embedding 模型后端
 # voxblink2: WeSpeaker SimAM-ResNet100 (VoxBlink2 预训练), 精度高但许可证受限
@@ -139,7 +164,7 @@ speaker_embedding:
 # mms_fa: torchaudio MMS FA (Wav2Vec2 CTC), CC-BY-NC (非商用)
 # bfa:    Bournemouth Forced Aligner (CUPE + Viterbi), GPLv3 (可商用, 有 copyleft)
 forced_alignment:
-  backend: mms_fa  # 可选: mms_fa | bfa
+  backend: mms_fa  # 可选: mms_fa | bfa # bfa需要加载多个字典，本仓库未对其进行调优。
 
 # ============================================================================
 # 3. Stage 参数（按 stage 顺序）
@@ -158,8 +183,8 @@ bytesep:
   model_path: ./pretrained_models/bytesep/resunet143_subbtandtime_vocals_8.7dB_500k_steps_v2.pth
   model_type: ResUNet143_Subbandtime  # 可选: ResUNet143_Subbandtime | ResUNet143 | MobileNet_Subbandtime
   output_sr: 24000  # 输出人声 WAV 采样率，ByteSep 模型输出 44100Hz 会重采样到此值
-  save_16k: true    # 是否在 stage10 中生成 16kHz 重采样 WAV（为 true 时跳过 stage11_resample_vad）
-  save_vad: true    # 是否在 stage10 中计算并保存 VAD 帧概率（save_16k 为 false 时自动跳过）
+  save_16k: false    # 是否在 stage10 中生成 16kHz 重采样 WAV（为 true 时跳过 stage11_resample_vad）, onnxruntime版本不兼容，必须false
+  save_vad: false    # 是否在 stage10 中计算并保存 VAD 帧概率（save_16k 为 false 时自动跳过）onnxruntime版本不兼容，必须false
 
 # --- stage20: 说话人切分 (MOSS) ---
 
@@ -403,3 +428,6 @@ bfa:
   preset: en-us  # BFA 语言预设代码 (82种语言: en-us, zh, ja, ko, fr, de, ...)
   duration_max: 30  # BFA 最大段长度（秒），短视频可设 10 加速
   batch_size: 8  # 兼容接口参数（BFA 内部逐句处理）
+  model_dir: bfa  # BFA 对齐权重目录 (相对 pretrained_models.dir，含 mbfa-latin/、mbfa-cjk/ 等，
+                  # 由 download_pretrained_models.sh bfa 下载；留空则 BFA 自行从 HF Hub 下载)
+  g2p_model_dir: g2p_multilingual_byT5_small_100  # G2P 模型目录 (相对 model_dir；留空则由 BFA 下载)

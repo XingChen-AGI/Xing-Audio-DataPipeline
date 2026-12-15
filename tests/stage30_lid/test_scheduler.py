@@ -21,15 +21,15 @@ def _make_runner(
     *,
     processor: MagicMock | None = None,
     raw_dir: str | None = None,
-    spkmap_dir: str | None = None,
+    seg_dir: str | None = None,
     save_dir: str | None = None,
 ) -> FireRedLIDPipelineRunner:
     """构造带预注入 mock 处理器的 runner，避免触发真实模型加载。"""
     cfg = FireRedLIDProcessorConfig(model_path=str(tmp_path / "fake_model"))
     if raw_dir is None:
         raw_dir = str(tmp_path / "raw")
-    if spkmap_dir is None:
-        spkmap_dir = str(tmp_path / "spkmap")
+    if seg_dir is None:
+        seg_dir = str(tmp_path / "seg")
     if save_dir is None:
         save_dir = str(tmp_path / "save")
 
@@ -40,7 +40,7 @@ def _make_runner(
         fail_log_path=tmp_path / "fail.log",
         processor_config=cfg,
         raw_dir=raw_dir,
-        spkmap_dir=spkmap_dir,
+        seg_dir=seg_dir,
         save_dir=save_dir,
     )
     if processor is not None:
@@ -49,14 +49,14 @@ def _make_runner(
 
 
 def _build_dirs(tmp_path: Path) -> tuple[str, str, str]:
-    """创建 raw/spkmap/save 目录并返回其路径字符串。"""
+    """创建 raw/seg/save 目录并返回其路径字符串。"""
     raw_dir = tmp_path / "raw"
-    spkmap_dir = tmp_path / "spkmap"
+    seg_dir = tmp_path / "seg"
     save_dir = tmp_path / "save"
     raw_dir.mkdir(parents=True, exist_ok=True)
-    spkmap_dir.mkdir(parents=True, exist_ok=True)
+    seg_dir.mkdir(parents=True, exist_ok=True)
     save_dir.mkdir(parents=True, exist_ok=True)
-    return str(raw_dir), str(spkmap_dir), str(save_dir)
+    return str(raw_dir), str(seg_dir), str(save_dir)
 
 
 class TestProcessSingleTaskReadPath:
@@ -135,8 +135,8 @@ class TestProcessSingleTaskSaveAndSegPaths:
         runner.process_single_task(task)
         assert task["save_path"] == str(Path(save_dir) / "sub" / "a.jsonl")
 
-    def test_seg_path_replaces_raw_dir_with_spkmap_dir(self, tmp_path: Path):
-        raw_dir, spkmap_dir, _ = _build_dirs(tmp_path)
+    def test_seg_path_replaces_raw_dir_with_seg_dir(self, tmp_path: Path):
+        raw_dir, seg_dir, _ = _build_dirs(tmp_path)
         sub = tmp_path / "raw" / "deep"
         sub.mkdir(parents=True, exist_ok=True)
         src = sub / "x.wav"
@@ -144,16 +144,16 @@ class TestProcessSingleTaskSaveAndSegPaths:
 
         mock_proc = MagicMock()
         mock_proc.process.return_value = (True, "")
-        runner = _make_runner(tmp_path, raw_dir=raw_dir, spkmap_dir=spkmap_dir, processor=mock_proc)
+        runner = _make_runner(tmp_path, raw_dir=raw_dir, seg_dir=seg_dir, processor=mock_proc)
         task: dict[str, Any] = {
             "source_audio_path": str(src),
             "raw_audio_path": str(src),
         }
         runner.process_single_task(task)
-        assert task["seg_path"] == str(Path(spkmap_dir) / "deep" / "x.jsonl")
+        assert task["seg_path"] == str(Path(seg_dir) / "deep" / "x.jsonl")
 
     def test_both_paths_use_same_relative_subpath(self, tmp_path: Path):
-        raw_dir, spkmap_dir, save_dir = _build_dirs(tmp_path)
+        raw_dir, seg_dir, save_dir = _build_dirs(tmp_path)
         rel = tmp_path / "raw" / "common" / "f.wav"
         rel.parent.mkdir(parents=True, exist_ok=True)
         rel.write_bytes(b"\x00")
@@ -161,7 +161,7 @@ class TestProcessSingleTaskSaveAndSegPaths:
         mock_proc = MagicMock()
         mock_proc.process.return_value = (True, "")
         runner = _make_runner(
-            tmp_path, raw_dir=raw_dir, spkmap_dir=spkmap_dir, save_dir=save_dir, processor=mock_proc
+            tmp_path, raw_dir=raw_dir, seg_dir=seg_dir, save_dir=save_dir, processor=mock_proc
         )
         task: dict[str, Any] = {
             "source_audio_path": str(rel),
@@ -169,10 +169,10 @@ class TestProcessSingleTaskSaveAndSegPaths:
         }
         runner.process_single_task(task)
         assert task["save_path"] == str(Path(save_dir) / "common" / "f.jsonl")
-        assert task["seg_path"] == str(Path(spkmap_dir) / "common" / "f.jsonl")
+        assert task["seg_path"] == str(Path(seg_dir) / "common" / "f.jsonl")
 
     def test_extension_replaced_with_jsonl(self, tmp_path: Path):
-        raw_dir, spkmap_dir, save_dir = _build_dirs(tmp_path)
+        raw_dir, seg_dir, save_dir = _build_dirs(tmp_path)
         rel = tmp_path / "raw" / "g.flac"
         rel.parent.mkdir(parents=True, exist_ok=True)
         rel.write_bytes(b"\x00")
@@ -180,7 +180,7 @@ class TestProcessSingleTaskSaveAndSegPaths:
         mock_proc = MagicMock()
         mock_proc.process.return_value = (True, "")
         runner = _make_runner(
-            tmp_path, raw_dir=raw_dir, spkmap_dir=spkmap_dir, save_dir=save_dir, processor=mock_proc
+            tmp_path, raw_dir=raw_dir, seg_dir=seg_dir, save_dir=save_dir, processor=mock_proc
         )
         task: dict[str, Any] = {
             "source_audio_path": str(rel),
@@ -205,7 +205,7 @@ class TestLazyProcessorInit:
             fail_log_path=tmp_path / "fail.log",
             processor_config=cfg,
             raw_dir=str(tmp_path / "raw"),
-            spkmap_dir=str(tmp_path / "spkmap"),
+            seg_dir=str(tmp_path / "seg"),
             save_dir=str(tmp_path / "save"),
             **kw,  # type: ignore[arg-type]
         )
@@ -252,7 +252,7 @@ class TestDelegateToProcessor:
     """process_single_task 委托给 FireRedLIDProcessor.process。"""
 
     def test_processor_receives_complete_task_dict(self, tmp_path: Path):
-        raw_dir, spkmap_dir, save_dir = _build_dirs(tmp_path)
+        raw_dir, seg_dir, save_dir = _build_dirs(tmp_path)
         # raw_audio_path 必须位于 raw_dir 下，replace_raw_dir 才能正确推导
         sub = tmp_path / "raw" / "sub"
         sub.mkdir(parents=True, exist_ok=True)
@@ -264,7 +264,7 @@ class TestDelegateToProcessor:
             tmp_path,
             processor=mock_proc,
             raw_dir=raw_dir,
-            spkmap_dir=spkmap_dir,
+            seg_dir=seg_dir,
             save_dir=save_dir,
         )
         original: dict[str, Any] = {
@@ -280,7 +280,7 @@ class TestDelegateToProcessor:
         assert passed["extra"] == "keep-me"
         # save_path / seg_path 应被就地写入
         assert passed["save_path"] == str(Path(save_dir) / "sub" / "delegate.jsonl")
-        assert passed["seg_path"] == str(Path(spkmap_dir) / "sub" / "delegate.jsonl")
+        assert passed["seg_path"] == str(Path(seg_dir) / "sub" / "delegate.jsonl")
 
     def test_returns_processor_tuple_directly(self, tmp_path: Path):
         raw_dir, _, _ = _build_dirs(tmp_path)

@@ -63,7 +63,7 @@ graph TD
 - `stage60_merge` consolidates the outputs of `stage22 / stage30 / stage31 / stage40~44 / stage52`;
 - The Doris Sink is independent of the Redis queues and runs offline.
 
-> Note: `stage21` and `stage22` write their outputs to the same directory (`${output_base}/stage21_spkmap/`); `stage22` updates the `stage21` results in place, and intermediate results that have not yet been merged are written to `stage21_spkmap_tmp/`.
+> Note: `stage21` writes raw rttm backfill files (`<stem>.raw.jsonl`) to `${output_base}/stage21_spkmap/` and unmerged skeleton documents to `${output_base}/stage21_spkmap_tmp/`; `stage22` consumes the latter and writes its final segment documents to `${output_base}/stage22_concat/`.
 
 ## Three-Layer Architecture
 
@@ -172,7 +172,8 @@ source_audio_path = raw_audio_path.replace(raw_dir, output_base).with_suffix('.f
 |---|---|---|
 | stage10 / stage11 | `${output_base}/demucs/` | Vocal WAV, `.16k.flac`, VAD `.npy` |
 | stage20 | `${output_base}/stage20_spkdiar/` | Speaker diarization JSONL |
-| stage21 / stage22 | `${output_base}/stage21_spkmap/` | Global mapping / concatenated results (updated in place) |
+| stage21 | `${output_base}/stage21_spkmap/` | Raw rttm backfill (`<stem>.raw.jsonl`) and unmerged skeleton (`stage21_spkmap_tmp/`) |
+| stage22 | `${output_base}/stage22_concat/` | Final segment documents (consumed by stage30 / stage40~44) |
 | stage30 | `${output_base}/stage30_lid/` | Language identification results |
 | stage31 | `${output_base}/stage31_asr/<engine>/` | ASR results per engine |
 | stage40 ~ 44 | `${output_base}/stage{40..44}_*/` | Quality metrics |

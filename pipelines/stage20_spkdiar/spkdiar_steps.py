@@ -221,11 +221,11 @@ def save_diarization_results(
 
     with open(save_path, "w", encoding="utf-8") as out_file:
         out_file.write(json.dumps(save_content, ensure_ascii=False, indent=2))
-    raw_path = save_path.with_suffix(save_path.suffix + ".raw")
-    with open(raw_path, "w", encoding="utf-8") as out_file:
+    save_raw_path = save_path.with_suffix(save_path.suffix + ".raw") # moss raw string
+    with open(save_raw_path, "w", encoding="utf-8") as out_file:
         out_file.write("\n".join(raw_text_all))
     raw_jsonl_path = save_path.with_suffix(save_path.suffix + ".raw.jsonl")
-    with open(raw_jsonl_path, "w", encoding="utf-8") as out_file:
+    with open(raw_jsonl_path, "w", encoding="utf-8") as out_file: # moss raw jsonl by re
         out_file.write(json.dumps(save_content_raw, ensure_ascii=False, indent=2))
 
     return "未发现说话人" if flag_no_speaker else ""

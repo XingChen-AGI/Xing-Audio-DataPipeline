@@ -41,7 +41,7 @@
 | `stage11_resample_vad` | 重采样与 VAD（可选） | CPU | `resample_vad` | `${output_base}/demucs/` |
 | `stage20_spkdiar` | 说话人切分 | CPU | `spkdiar` | `${output_base}/stage20_spkdiar/` |
 | `stage21_spkmap` | 说话人全局映射 | GPU | `spkmap` | `${output_base}/stage21_spkmap/` |
-| `stage22_concat` | 拼接与首尾调整 | CPU | `concat` | `${output_base}/stage21_spkmap/`（原地） |
+| `stage22_concat` | 拼接与首尾调整 | CPU | `concat` | `${output_base}/stage22_concat/` |
 | `stage30_lid` | 语种识别 | GPU | `lid` | `${output_base}/stage30_lid/` |
 | `stage31_asr/*` | 多引擎 ASR | 混合 | `canary` / `whisper` / `frdasr` / `dialectasr` / `qwen3asr` / `nvvasr` | `${output_base}/stage31_asr/<engine>/` |
 | `stage40_squim` | SQUIM 质量评估 | GPU | `squim` | `${output_base}/stage40_squim/` |
@@ -154,7 +154,7 @@
 | `thresh_inner` | chunk 内合并阈值 | 0.95 (voxblink2) / 0.90 (campplus) |
 | `thresh_inter` | chunk 间合并阈值 | 0.60 (voxblink2) / 0.55 (campplus) |
 
-**输出**：`${output_base}/stage21_spkmap/`。stage22 会在此目录上原地更新。
+**输出**：`${output_base}/stage21_spkmap/`（raw rttm 回填文件 `<stem>.raw.jsonl`）；未合并骨架文档写入 `${output_base}/stage21_spkmap_tmp/`，由 stage22 消费。
 
 **并发**：GPU 模式，按 GPU 数启动进程。
 
@@ -164,7 +164,7 @@
 
 **VAD 模型**：Silero VAD，与 stage11 / stage20 共用配置。
 
-**输出**：写入 `${output_base}/stage21_spkmap/`（原地更新）；未合并中间结果写入 `${output_base}/stage21_spkmap_tmp/`。
+**输出**：`${output_base}/stage22_concat/`（最终 segment 文档，供 stage30_lid 与 stage40-44 消费）；合并中间 JSON（`.jsonl.vad_split` / `.jsonl.first_merge` / `.jsonl.all_merge`）同目录存放。输入来自 `${output_base}/stage21_spkmap_tmp/`。
 
 **关键参数**
 
@@ -208,7 +208,7 @@
 | `frdasr` | FireRedASR2-AED | 本地 PyTorch | 不需要 | GPU |
 | `dialectasr` | Xing-Audio-DialectASR | 本地 PyTorch（端到端多方言，含 LID / 标点 / 时间戳） | 不需要 | GPU |
 
-**语种 → 推荐模型映射**（`pipelines/core/audio_tools.py::lang_to_model()`）：
+**语种 → 推荐模型映射**（`pipeline.yaml` 的 `lang_model` 块，由 `pipelines/core/audio_tools.py::lang_to_model()` 加载）：
 
 | 语种 | 推荐模型 |
 |---|---|
@@ -292,7 +292,7 @@
 | 后端 | 模型 | 许可证 | 说明 |
 |---|---|---|---|
 | `mms_fa` | torchaudio MMS FA (Wav2Vec2 CTC) | CC-BY-NC（非商用） | 默认 |
-| `bfa` | Bournemouth Forced Aligner (CUPE + Viterbi) | GPLv3（可商用，有 copyleft） | 替代方案 |
+| `bfa` | Bournemouth Forced Aligner (CUPE + Viterbi) | GPLv3（可商用，有 copyleft） | 替代方案；权重经 `bash scripts/download_pretrained_models.sh bfa` 下载（不带参数的全量下载也已包含） |
 
 **输出目录**：`${output_base}/stage51_ctc/`（BFA 复用此目录）。
 
@@ -318,14 +318,14 @@
 
 | 来源 | 目录 |
 |---|---|
-| stage22（骨架） | `stage21_spkmap/` |
+| stage22（骨架） | `stage22_concat/` |
 | stage30 | `stage30_lid/` |
 | stage31 各引擎 | `stage31_asr/{canary,whisper,frdasr,dialectasr,qwen3asr,nvvasr}/` |
 | stage40 ~ 44 | `stage40_squim/`、`stage41_dnsmos/`、`stage42_desnr/`、`stage43_energy/`、`stage44_dfnsnr/` |
 | stage50 | `stage50_textsim/` |
 | stage52（主结构） | `stage52_punc/` |
 
-**合并策略**：以 `stage52_punc` 的 `speaker / start / end` 为骨架，从其他 stage 输出按 `cut_wav` 匹配并追加字段。
+**合并策略**：以 `stage52_punc` 的 `speaker / start / end` 为骨架，从其他 stage 输出按 `cut_wav` 匹配并追加字段。`nvvasr_res`（副语言标注，不参与文本相似度、未经过主结构链路）从 `stage31_asr/nvvasr/` 按 `cut_wav` 直接补齐。
 
 **输出目录**：`${output_base}/stage60_merge/`。
 

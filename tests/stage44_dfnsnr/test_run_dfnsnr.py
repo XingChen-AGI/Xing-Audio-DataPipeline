@@ -50,8 +50,8 @@ class TestMainArgumentParsing:
                 log_path,
                 "--raw_dir",
                 "/raw",
-                "--spkmap_dir",
-                "/spkmap",
+                "--seg_dir",
+                "/seg",
                 "--save_dir",
                 "/save",
                 "--config_path",
@@ -106,6 +106,6 @@ class TestMainArgumentParsing:
         assert captured_config["task_name"] == "my_ds"
         assert captured_config["num_workers"] == 4
         assert captured_config["raw_dir"] == "/raw"
-        assert captured_config["spkmap_dir"] == "/spkmap"
+        assert captured_config["seg_dir"] == "/seg"
         assert captured_config["save_dir"] == "/save"
         mock_runner_instance.run.assert_called_once_with(max_thread=8, extra_args={})

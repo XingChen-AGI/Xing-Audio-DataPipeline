@@ -49,7 +49,7 @@ class TestMainArgumentParsing:
                 "/raw",
                 "--spkdiar_dir",
                 "/diar",
-                "--spkmap_dir",
+                "--save_dir",
                 "/map",
                 "--spkmap_tmp_dir",
                 "/map_tmp",

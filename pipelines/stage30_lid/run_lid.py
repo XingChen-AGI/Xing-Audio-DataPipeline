@@ -30,7 +30,7 @@ def main() -> None:
     parser.add_argument("--num_workers", type=int, required=True, help="子进程数")
     parser.add_argument("--log_path", type=str, required=True, help="日志文件路径前缀")
     parser.add_argument("--raw_dir", type=str, required=True, help="原始音频目录")
-    parser.add_argument("--spkmap_dir", type=str, required=True, help="spkmap 输出目录")
+    parser.add_argument("--seg_dir", type=str, required=True, help="segment 切片信息目录")
     parser.add_argument("--save_dir", type=str, required=True, help="结果保存目录")
     parser.add_argument("--config_path", type=str, required=True, help="YAML 配置文件路径")
     parser.add_argument("--task_name", type=str, required=True, help="Redis 任务名称")
@@ -75,7 +75,7 @@ def main() -> None:
         fail_log_path=fail_log_path,
         processor_config=processor_config,
         raw_dir=args.raw_dir,
-        spkmap_dir=args.spkmap_dir,
+        seg_dir=args.seg_dir,
         save_dir=args.save_dir,
         mail_config=config.get("alert_mail"),
         log_path=Path(f"{args.log_path}.log"),

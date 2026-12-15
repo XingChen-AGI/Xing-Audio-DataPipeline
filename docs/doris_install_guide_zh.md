@@ -202,7 +202,7 @@ CREATE TABLE IF NOT EXISTS audio_segments (
     end_silence_sec DOUBLE COMMENT '结束静音时长',
     lid_lang VARCHAR(64) COMMENT '语种',
     lid_confidence DOUBLE COMMENT '语种置信度',
-    lid_dur_s DOUBLE COMMENT '识别时长',
+    lid_dur_s DOUBLE COMMENT '音频时长（秒）',
     lid_rtf VARCHAR(32) COMMENT 'RTF',
     silence_list STRING COMMENT '静音列表 JSON',
     qwen3_text STRING COMMENT 'Qwen3 ASR 文本',

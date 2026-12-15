@@ -73,6 +73,9 @@ def evaluate_segments(
             id2res[cut_id]["deepfilternet_snr_score"] = None
             continue
 
+        # segment 视为独立音频片段，重置流式 STFT 状态，避免上一 segment 尾部样本泄漏
+        df_state.reset()
+
         with torch.no_grad():
             spec, feat_erb, feat_spec = df_features(seg_wav, df_state, 96, device="cpu")
             del spec

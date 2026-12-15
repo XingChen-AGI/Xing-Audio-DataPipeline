@@ -315,6 +315,7 @@ def adjust_segments_with_silence(
     )
 
     result = []
+    prev_end = 0
     for i, segment in enumerate(segments):
         start_raw = float(segment["start"])
         end_raw = float(segment["end"])
@@ -334,10 +335,10 @@ def adjust_segments_with_silence(
                 end_silence_sec=0.0,
             )
             result.append(out)
+            prev_end = max(prev_end, end_raw)
             continue
 
         # 相邻 segment 边界（使用原始值）
-        prev_end = float(segments[i - 1]["end"]) if i > 0 else None
         next_start = float(segments[i + 1]["start"]) if i < len(segments) - 1 else None
 
         if num_frames == 0:
@@ -363,6 +364,7 @@ def adjust_segments_with_silence(
                 end_silence=False,
                 end_silence_sec=0.0,
             )
+            prev_end = max(prev_end, end_raw)
         else:
             new_start, s_flag, s_sec = head
             new_end, e_flag, e_sec = tail
@@ -378,6 +380,7 @@ def adjust_segments_with_silence(
                 end_silence=e_flag,
                 end_silence_sec=e_sec,
             )
+            prev_end = max(prev_end, new_end)
         result.append(out)
 
     return result

@@ -199,8 +199,8 @@ def _base_argv(log_path: str) -> list[str]:
         log_path,
         "--raw_dir",
         "/raw",
-        "--spkmap_dir",
-        "/spkmap",
+        "--seg_dir",
+        "/seg",
         "--save_dir",
         "/save",
         "--config_path",
@@ -260,7 +260,7 @@ class TestRunMainLaunch:
         assert captured["task_name"] == "ds"
         assert captured["num_workers"] == 2
         assert captured["raw_dir"] == "/raw"
-        assert captured["spkmap_dir"] == "/spkmap"
+        assert captured["seg_dir"] == "/seg"
         assert captured["save_dir"] == "/save"
 
         mock_runner.run.assert_called_once_with(max_thread=8, extra_args={})

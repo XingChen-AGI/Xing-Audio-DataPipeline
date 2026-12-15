@@ -164,6 +164,33 @@ run:
 
 CLI `--asr_engines` 可覆盖。未列出的引擎不会导入队列，也不会被 `run_pipeline.sh` 执行。
 
+### lang_model：语种 → ASR 模型映射
+
+由 `pipelines/core/audio_tools.py::lang_to_model()` 加载，决定每个 segment（按 `fireredlid_res.lang`）使用哪些 ASR 模型。匹配优先级：`en` → 普通话别名 → `zh` + 方言 → fallback。
+
+```yaml
+lang_model:
+  mandarin_aliases:        # 视为普通话的语种标识，命中即使用 models.mandarin
+    - zh
+    - zh mandarin
+    - mandarin
+  dialects:                # 支持的中文方言代码（前缀 "zh " 组合生效，与 FireRedLID 输出一致）
+    - yue
+    - wu
+    - min
+    - north
+    - xinan
+    - xiang
+    - bo
+  models:                  # 各语种类别的 ASR 模型列表（有序，首位为主选模型）
+    mandarin: [fireredasr2aed, qwen3asr, nvvasr]
+    dialect: [dialectasr, qwen3asr, nvvasr]
+    en: [canary_qwen2.5b, whisper_large_v3, nvvasr]
+    fallback: [whisper_large_v3, qwen3asr, nvvasr]
+```
+
+模型名需与 `stage50_textsim::MODEL_NAME_TO_ASR_SUBDIR` 的 key 一致。修改后需重启 worker 进程生效（进程内缓存）。
+
 ### stages：并发配置
 
 `stages` 决定每个 stage 的 conda 环境与并行模型。以下为参考值，**请按机器规格调整**：
@@ -233,7 +260,7 @@ forced_alignment:
 |---|---|---|---|
 | `source_separation.backend` | `demucs` / `bytesep` | Demucs 4-stem，效果略优；ByteSep 2-stem，可商用 | Demucs 非商用；ByteSep 可商用 |
 | `speaker_embedding.backend` | `voxblink2` / `campplus` | VoxBlink2 精度高；CAM++ 可商用 | VoxBlink2 不可商用；CAM++ 可商用 |
-| `forced_alignment.backend` | `mms_fa` / `bfa` | MMS-FA 开箱即用；BFA 支持多语种但有 copyleft | MMS-FA CC-BY-NC；BFA GPLv3 + AGPL-3.0 |
+| `forced_alignment.backend` | `mms_fa` / `bfa` | MMS-FA 开箱即用；BFA 支持多语种但有 copyleft，需额外下载权重（`bash scripts/download_pretrained_models.sh bfa`） | MMS-FA CC-BY-NC；BFA GPLv3 + AGPL-3.0 |
 
 > 许可证矩阵详见 [models.md · BFA 强制对齐说明](models_zh.md#bfa-强制对齐说明)。
 
@@ -458,6 +485,9 @@ bfa:
   preset: en-us       # 82 种语言预设，如 en-us / zh / ja / ko / fr / de
   duration_max: 30    # BFA 最大段长度（秒）
   batch_size: 8
+  model_dir: bfa      # BFA 对齐权重目录（相对 pretrained_models.dir），由
+                      # download_pretrained_models.sh bfa 下载；留空则由 BFA 自行从 HF Hub 下载
+  g2p_model_dir: g2p_multilingual_byT5_small_100   # G2P 模型目录（相对 model_dir）
 ```
 
 ---

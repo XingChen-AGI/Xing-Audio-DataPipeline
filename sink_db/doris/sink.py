@@ -179,6 +179,8 @@ class DorisImportSink(Sink):
                 "speaker": json.dumps(seg.get("speaker") or [], ensure_ascii=False),
                 "seg_start": seg.get("start") or 0.0,
                 "seg_end": seg.get("end") or 0.0,
+                "start_raw": seg.get("start_raw") or 0.0,
+                "end_raw": seg.get("end_raw") or 0.0,
                 "start_silence": seg.get("start_silence") or False,
                 "start_silence_sec": seg.get("start_silence_sec") or 0.0,
                 "end_silence": seg.get("end_silence") or False,

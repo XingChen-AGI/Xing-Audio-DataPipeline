@@ -235,24 +235,131 @@ def get_audio_duration(file_path: str) -> tuple[bool, float]:
         return False, 0.0
 
 
-_DIALECTS = ["yue", "wu", "min", "north", "xinan", "xiang", "bo"]
+# ============================== 语种 → ASR 模型映射 ==============================
+# 映射关系定义在 pipeline.yaml 的 lang_model 块，首次调用时惰性加载并缓存。
+# 配置缺失、结构不合法或模型列表为空时 fail-fast 报错（RuntimeError）。
+
+# pipeline.yaml 路径，测试中可被替换；生产代码不应修改
+_LANG_MODEL_CONF_PATH = Path(__file__).resolve().parents[2] / "conf" / "pipeline.yaml"
+
+# 映射配置缓存：None 表示尚未加载，加载失败不缓存（下次调用重新尝试）。
+_lang_model_conf: dict[str, Any] | None = None
+
+# 合法的语种类别（models 块必须恰好包含这些 key）
+_LANG_MODEL_CATEGORIES = ("mandarin", "dialect", "en", "fallback")
+
+
+def _load_lang_model_conf() -> dict[str, Any]:
+    """从 pipeline.yaml 加载并校验语种 → ASR 模型映射配置（lang_model 块）。
+
+    环境变量覆盖（``PIPELINE_LANG_MODEL__*``）由 load_yaml_config 统一处理，
+    与其他配置项行为一致。
+
+    Returns:
+        解析后的配置字典，结构为::
+
+            {
+                "mandarin_aliases": set[str],
+                "dialects": set[str],
+                "models": {"mandarin": [...], "dialect": [...], "en": [...], "fallback": [...]},
+            }
+
+    Raises:
+        RuntimeError: 配置文件缺失、YAML 解析失败、lang_model 块缺失或校验失败。
+    """
+    from pipelines.core.config import load_yaml_config
+
+    try:
+        config = load_yaml_config(str(_LANG_MODEL_CONF_PATH))
+    except FileNotFoundError as e:
+        raise RuntimeError(f"配置文件不存在: {_LANG_MODEL_CONF_PATH}") from e
+    except RuntimeError as e:
+        # load_yaml_config 的 YAML 解析失败（RuntimeError），统一包装为本模块错误
+        raise RuntimeError(f"配置文件解析失败: {_LANG_MODEL_CONF_PATH}: {e}") from e
+    raw = config.get("lang_model")
+
+    def _fail(reason: str) -> RuntimeError:
+        return RuntimeError(
+            f"pipeline.yaml 的 lang_model 块不合法: {_LANG_MODEL_CONF_PATH}: {reason}"
+        )
+
+    if raw is None:
+        raise RuntimeError(
+            f"pipeline.yaml 缺少 lang_model 块: {_LANG_MODEL_CONF_PATH}"
+            "（语种→ASR 模型映射，参考 conf/pipeline.yaml.example）"
+        )
+    if not isinstance(raw, dict):
+        raise _fail("lang_model 应为 mapping 结构")
+
+    aliases = raw.get("mandarin_aliases")
+    dialects = raw.get("dialects")
+    models = raw.get("models")
+    if not isinstance(aliases, list) or not aliases:
+        raise _fail("mandarin_aliases 应为非空列表")
+    if not isinstance(dialects, list) or not dialects:
+        raise _fail("dialects 应为非空列表")
+    if not isinstance(models, dict):
+        raise _fail("models 应为 mapping 结构")
+
+    for category in _LANG_MODEL_CATEGORIES:
+        model_list = models.get(category)
+        if not isinstance(model_list, list) or not model_list:
+            raise _fail(f"models.{category} 应为非空列表")
+        if not all(isinstance(m, str) and m for m in model_list):
+            raise _fail(f"models.{category} 中存在非字符串或空字符串元素")
+
+    return {
+        "mandarin_aliases": {str(a).strip() for a in aliases},
+        "dialects": {str(d).strip() for d in dialects},
+        "models": {c: list(models[c]) for c in _LANG_MODEL_CATEGORIES},
+    }
+
+
+def _get_lang_model_conf() -> dict[str, Any]:
+    """获取映射配置（进程内缓存，首次调用时加载）。
+
+    加载失败不缓存，保证修复配置文件后无需重启进程即可生效重试。
+
+    Raises:
+        RuntimeError: 映射配置加载或校验失败。
+    """
+    global _lang_model_conf
+    if _lang_model_conf is None:
+        _lang_model_conf = _load_lang_model_conf()
+    return _lang_model_conf
+
+
+def _reset_lang_model_cache() -> None:
+    """清空映射配置缓存（供测试使用，生产代码不应调用）。"""
+    global _lang_model_conf
+    _lang_model_conf = None
 
 
 def lang_to_model(lid: str) -> list[str]:
     """根据语种ID返回推荐的 ASR 模型列表。
 
+    映射关系定义在 ``pipeline.yaml`` 的 ``lang_model`` 块，匹配优先级:
+        1. ``en`` → 英语模型组合
+        2. 普通话别名（``zh`` / ``zh mandarin`` / ``mandarin`` 等）→ 普通话组合
+        3. ``zh`` + 方言代码（如 ``zh yue``）→ 方言组合
+        4. 其余 → fallback 组合
+
     Args:
         lid: 语种标识，如 'en', 'zh', 'zh yue' 等。
 
     Returns:
-        ASR 模型名列表（长度2）。
+        ASR 模型名列表（有序，首位为主选模型）。
+
+    Raises:
+        RuntimeError: 映射配置缺失或非法。
     """
+    conf = _get_lang_model_conf()
     lid = lid.strip()
     if lid == "en":
-        return ["canary_qwen2.5b", "whisper_large_v3", "nvvasr"]
-    if lid in ("zh", "zh mandarin", "mandarin"):
-        return ["fireredasr2aed", "qwen3asr", "nvvasr"]
+        return list(conf["models"]["en"])
+    if lid in conf["mandarin_aliases"]:
+        return list(conf["models"]["mandarin"])
     lids = lid.split()
-    if len(lids) == 2 and lids[0] == "zh" and lids[1] in _DIALECTS:
-        return ["dialectasr", "qwen3asr", "nvvasr"]
-    return ["whisper_large_v3", "qwen3asr", "nvvasr"]
+    if len(lids) == 2 and lids[0] == "zh" and lids[1] in conf["dialects"]:
+        return list(conf["models"]["dialect"])
+    return list(conf["models"]["fallback"])

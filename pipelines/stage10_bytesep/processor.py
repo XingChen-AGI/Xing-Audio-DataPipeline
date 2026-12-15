@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import gc
+import inspect
 import json
 import traceback
 from dataclasses import dataclass
@@ -24,9 +25,36 @@ import torchaudio
 from torchaudio.transforms import Resample
 
 from pipelines.core.audio_tools import load_audio, save_frame_probs
-from pipelines.models import silero_vad
+
+# from pipelines.models import silero_vad
 
 __all__ = ["BytesepProcessor", "BytesepProcessorConfig"]
+
+
+def _save_wav(
+    filepath: str,
+    src: torch.Tensor,
+    sample_rate: int,
+    bits_per_sample: int = 16,
+) -> None:
+    """保存 WAV，兼容 torchaudio 新旧版本的位深参数命名。
+
+    bytesep 环境（Python 3.7 + torchaudio 0.7.x）的 ``save()`` 使用
+    ``precision`` 表示采样位深且默认 16；主环境（torchaudio >= 0.8）使用
+    ``bits_per_sample``。两者语义一致，按已安装版本选择参数名。
+
+    Args:
+        filepath: 输出 WAV 路径。
+        src: 音频张量，shape ``[channels, frames]``。
+        sample_rate: 采样率。
+        bits_per_sample: 采样位深（bit）。
+    """
+    params = inspect.signature(torchaudio.save).parameters
+    if "bits_per_sample" in params:
+        torchaudio.save(filepath, src, sample_rate, bits_per_sample=bits_per_sample)
+    else:
+        torchaudio.save(filepath, src, sample_rate, precision=bits_per_sample)
+
 
 # ByteSep 模型分段推理的段长度（采样点数），30 秒 @ 44100Hz
 _SEGMENT_LENGTH: int = 44100 * 30
@@ -87,7 +115,7 @@ class BytesepProcessor:
         self._separator = None  # bytesep.separator.Separator
         self._resampler_44kto_out: Resample | None = None
         self._resampler_out_to_16k: Resample | None = None
-        self._vad: silero_vad.SileroVAD | None = None
+        self._vad: None = None
         self._device: torch.device | None = None
 
     def _load_model(self) -> None:
@@ -127,12 +155,6 @@ class BytesepProcessor:
         self._resampler_44kto_out = Resample(orig_freq=44100, new_freq=self.config.output_sr).to(
             self._device
         )
-        if self.config.save_16k:
-            self._resampler_out_to_16k = Resample(
-                orig_freq=self.config.output_sr, new_freq=16000
-            ).to(self._device)
-        if self.config.save_vad:
-            self._vad = silero_vad.SileroVAD(model_path=self.config.vad_model_path)
 
     def _separate_wav_tensor(
         self,
@@ -204,10 +226,6 @@ class BytesepProcessor:
         if not self.config.save_vad:
             return vocals_out, vocals_16k, None
 
-        assert self._vad is not None
-        prob_speech_frames = self._vad.get_speech_frames(vocals_16k, sampling_rate=16000)
-        return vocals_out, vocals_16k, prob_speech_frames
-
     def process(self, task_json: dict[str, Any]) -> tuple[bool, str]:
         """执行单条样本处理：读取音频 -> ByteSep 分离 -> 保存结果。
 
@@ -236,18 +254,16 @@ class BytesepProcessor:
 
             out_dir = Path(save_path).parent  # type: ignore[arg-type]
             out_dir.mkdir(parents=True, exist_ok=True)
-            torchaudio.save(
+            _save_wav(
                 save_path,  # type: ignore[arg-type]
                 vocals_out,
-                bits_per_sample=16,
                 sample_rate=self.config.output_sr,
             )
             if self.config.save_16k:
                 save_path_16k = task_json["source_wav_path_16k"]
-                torchaudio.save(
+                _save_wav(
                     save_path_16k,  # type: ignore[arg-type]
                     vocals_16k,
-                    bits_per_sample=16,
                     sample_rate=16000,
                 )
             if self.config.save_vad:

@@ -62,7 +62,7 @@ graph TD
 - `stage60_merge` 汇总 `stage22 / stage30 / stage31 / stage40~44 / stage52` 的结果；
 - Doris Sink 独立于 Redis 队列，离线执行。
 
-> 说明：`stage21` 与 `stage22` 输出落在同一目录（`${output_base}/stage21_spkmap/`），`stage22` 对 `stage21` 结果做原地更新；未合并的中间结果写入 `stage21_spkmap_tmp/`。
+> 说明：`stage21` 将 raw rttm 回填文件（`<stem>.raw.jsonl`）写入 `${output_base}/stage21_spkmap/`，未合并骨架文档写入 `${output_base}/stage21_spkmap_tmp/`；`stage22` 消费后者，将最终 segment 文档写入 `${output_base}/stage22_concat/`。
 
 ## 三层架构
 
@@ -165,7 +165,8 @@ source_audio_path = raw_audio_path.replace(raw_dir, output_base).with_suffix('.f
 |---|---|---|
 | stage10 / stage11 | `${output_base}/demucs/` | 人声 WAV、`.16k.flac`、VAD `.npy` |
 | stage20 | `${output_base}/stage20_spkdiar/` | 说话人切分 JSONL |
-| stage21 / stage22 | `${output_base}/stage21_spkmap/` | 全局映射 / 拼接结果（原地更新） |
+| stage21 | `${output_base}/stage21_spkmap/` | raw rttm 回填（`<stem>.raw.jsonl`）与未合并骨架（`stage21_spkmap_tmp/`） |
+| stage22 | `${output_base}/stage22_concat/` | 最终 segment 文档（供 stage30 / stage40~44 消费） |
 | stage30 | `${output_base}/stage30_lid/` | 语种识别结果 |
 | stage31 | `${output_base}/stage31_asr/<engine>/` | 各引擎 ASR 结果 |
 | stage40 ~ 44 | `${output_base}/stage{40..44}_*/` | 质量指标 |

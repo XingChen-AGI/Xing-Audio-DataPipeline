@@ -71,7 +71,7 @@ class TestMainArgumentParsing:
                 "/tmp/lp/l30",
                 "--raw_dir",
                 "/raw_data",
-                "--spkmap_dir",
+                "--seg_dir",
                 "/spk_out",
                 "--save_dir",
                 "/save_out",
@@ -122,7 +122,7 @@ class TestMainArgumentParsing:
         assert proc_cfg.single_speaker_only is False
 
         assert captured_config["raw_dir"] == "/raw_data"
-        assert captured_config["spkmap_dir"] == "/spk_out"
+        assert captured_config["seg_dir"] == "/spk_out"
         assert captured_config["save_dir"] == "/save_out"
         assert captured_config["num_workers"] == 2
         assert captured_config["task_name"] == "my_ds"
@@ -154,7 +154,7 @@ class TestMainArgumentParsing:
                 "/tmp/x",
                 "--raw_dir",
                 "/r",
-                "--spkmap_dir",
+                "--seg_dir",
                 "/s",
                 "--save_dir",
                 "/o",
@@ -213,7 +213,7 @@ class TestMainArgumentParsing:
                 log_prefix,
                 "--raw_dir",
                 "/r",
-                "--spkmap_dir",
+                "--seg_dir",
                 "/s",
                 "--save_dir",
                 "/o",
@@ -279,7 +279,7 @@ class TestMainArgumentParsing:
                 str(tmp_path / "lp"),
                 "--raw_dir",
                 "/r",
-                "--spkmap_dir",
+                "--seg_dir",
                 "/s",
                 "--save_dir",
                 "/o",
@@ -341,7 +341,7 @@ class TestMainArgumentParsing:
                 str(tmp_path / "x"),
                 "--raw_dir",
                 "/r",
-                "--spkmap_dir",
+                "--seg_dir",
                 "/s",
                 "--save_dir",
                 "/o",

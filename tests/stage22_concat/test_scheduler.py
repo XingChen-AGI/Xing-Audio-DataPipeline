@@ -17,7 +17,7 @@ def _make_runner(
     processor: MagicMock | None = None,
     raw_dir: str = "/raw",
     spkdiar_dir: str = "/diar",
-    spkmap_dir: str = "/map",
+    save_dir: str = "/map",
     spkmap_tmp_dir: str = "/map_tmp",
 ) -> SegmentConcatPipelineRunner:
     cfg = SegmentConcatProcessorConfig(onnx_model_path="/m.onnx")
@@ -29,7 +29,7 @@ def _make_runner(
         processor_config=cfg,
         raw_dir=raw_dir,
         spkdiar_dir=spkdiar_dir,
-        spkmap_dir=spkmap_dir,
+        save_dir=save_dir,
         spkmap_tmp_dir=spkmap_tmp_dir,
     )
     if processor is not None:
@@ -59,7 +59,7 @@ class TestProcessSingleTaskPathAssembly:
 
         assert result == (True, "")
         passed = mock_proc.process.call_args[0][0]
-        # save_path from replace_raw_dir(raw_path, raw_dir, spkmap_dir).with_suffix(".jsonl")
+        # save_path from replace_raw_dir(raw_path, raw_dir, save_dir).with_suffix(".jsonl")
         assert str(passed["save_path"]) == "/map/a/b.jsonl"
         # wav_path_16k and vad_path from source_audio_path
         assert str(passed["wav_path"]) == "/out/a/b.wav"
@@ -106,7 +106,7 @@ class TestLazyInit:
             processor_config=cfg,
             raw_dir="/raw",
             spkdiar_dir="/d",
-            spkmap_dir="/m",
+            save_dir="/m",
             spkmap_tmp_dir="/mt",
         )
 

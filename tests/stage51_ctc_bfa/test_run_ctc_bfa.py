@@ -67,7 +67,10 @@ class TestMainArgumentParsing:
                     "preset": "en-us",
                     "duration_max": 30.0,
                     "batch_size": 8,
+                    "model_dir": "bfa",
+                    "g2p_model_dir": "g2p_multilingual_byT5_small_100",
                 },
+                "pretrained_models": {"dir": "/pm"},
                 "redis": {"connect_conf": {}},
                 "task": {"max_thread": 8},
                 "logging": {"level": "INFO"},
@@ -93,6 +96,8 @@ class TestMainArgumentParsing:
         assert proc_cfg.duration_max == 30.0
         assert proc_cfg.batch_size == 8
         assert proc_cfg.field == ["dialectasr_res"]
+        assert proc_cfg.model_dir == "/pm/bfa"
+        assert proc_cfg.g2p_model_dir == "/pm/bfa/g2p_multilingual_byT5_small_100"
         assert captured["raw_dir"] == "/raw"
         assert captured["seg_dir"] == "/seg_in"
         assert captured["save_dir"] == "/save_out"

@@ -66,24 +66,23 @@ class DiarizenPipelineRunner(RedisProcessTaskRunner):
             (success, error_info) 元组。
         """
         try:
-            raw_path = task_json["raw_audio_path"]
+            raw_audio_path = task_json["raw_audio_path"]
             id_sample = task_json["id"]
 
             # 生成输出rttm路径
-            rel_path = Path(raw_path).relative_to(self.raw_dir)
+            rel_path = Path(raw_audio_path).relative_to(self.raw_dir)
             save_path = Path(self.spkdiar_dir) / rel_path
             save_path = save_path.with_suffix(".jsonl")
 
-            source_path = Path(task_json["source_audio_path"])
-            read_path = source_path
-            if not read_path.exists():
-                read_path = read_path.with_suffix(".wav")
+            audio_path = Path(task_json["source_audio_path"])
+            if not audio_path.exists():
+                audio_path = audio_path.with_suffix(".wav")
 
             # 子进程内首次使用时初始化处理器
             if self._processor is None:
                 self._processor = MossTranscribeDiarizeProcessor(self._processor_config)
 
-            success, info = self._processor.process_file(read_path, save_path, id_sample, raw_path)
+            success, info = self._processor.process_file(audio_path, save_path, id_sample, raw_audio_path)
 
             return success, info
 

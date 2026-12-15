@@ -104,7 +104,7 @@ def transcribe_nvvasr(
 
 
 class NvvasrProcessor:
-    """NVV-ASR 处理器，不依赖 Redis / 进程调度。
+    """NVVASR 处理器，不依赖 Redis / 进程调度。
 
     职责：接收音频 tensor，对需要 nvvasr 的 segment 并发请求 ASR，按原始顺序回填结果。
     """
@@ -180,17 +180,14 @@ class NvvasrProcessor:
             # 筛选出需要 nvvasr 的 segment
             todo_input: list[dict[str, Any]] = []
             for seg in segments:
-                lang = seg.get("fireredlid_res", {}).get("lang", "")
-                model_name = lang_to_model(lang)
-                if "nvvasr" in model_name:
-                    duration = seg["end"] - seg["start"]
-                    speaker_ok = (not self.config.single_speaker_only) or len(seg["speaker"]) == 1
-                    if (
-                        speaker_ok
-                        and duration > self.config.min_seg_duration
-                        and duration <= self.config.max_seg_duration
-                    ):
-                        todo_input.append(seg)
+                duration = seg["end"] - seg["start"]
+                speaker_ok = (not self.config.single_speaker_only) or len(seg["speaker"]) == 1
+                if (
+                    speaker_ok
+                    and duration > self.config.min_seg_duration
+                    and duration <= self.config.max_seg_duration
+                ):
+                    todo_input.append(seg)
 
             exist_fail = False
             fail_info: str | None = None

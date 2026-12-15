@@ -53,6 +53,7 @@ bash scripts/download_pretrained_models.sh htdemucs voxblink2_samresnet100_ft
 | `squim` | `download.pytorch.org/torchaudio/models/squim_objective_dns2020.pth` | `pretrained_models/squim/squim_objective_dns2020.pth` | stage40_squim |
 | `deepfilternet` | HF: `Gaurox/frameshift-models/.../deepfilternet3_onnx/enc.onnx` | `pretrained_models/deepfilternet/enc.onnx` | stage44_dfnsnr |
 | `mms_fa/checkpoints` | `dl.fbaipublicfiles.com/mms/torchaudio/ctc_alignment_mling_uroman/model.pt` | `pretrained_models/mms_fa/checkpoints/model.pt` | stage51_ctc (mms_fa) |
+| `bfa` | HF: `Tabahi/mbfa-latin` + `Tabahi/mbfa-cjk` + `charsiu/g2p_multilingual_byT5_small_100` + `google/byt5-small`（tokenizer） | `pretrained_models/bfa/`（内含 `mbfa-latin/`、`mbfa-cjk/`、`g2p_multilingual_byT5_small_100/` 及其 `tokenizer/`） | stage51_ctc_bfa (bfa) |
 
 > [!TIP]
 > 模型名即脚本参数。例如只想跑 `bytesep` 后端，可执行 `bash scripts/download_pretrained_models.sh bytesep`，无需下载 Demucs 权重。
@@ -68,12 +69,35 @@ bash scripts/download_pretrained_models.sh htdemucs voxblink2_samresnet100_ft
 
 ## BFA 强制对齐说明
 
-BFA = Bournemouth Forced Aligner，由两个独立部分组成，**许可证不同**：
+BFA = Bournemouth Forced Aligner，由多个独立部分组成，**许可证不同**：
 
 | 组件 | 来源 | 许可证 | 安装方式 |
 |---|---|---|---|
 | Python 包本体 | PyPI: `bournemouth-forced-aligner` | **GPLv3**（copyleft） | `pip install bournemouth-forced-aligner` |
-| MBFA-latin 预设权重 | HF: `Tabahi/mbfa-latin` | **AGPL-3.0**（传染性更强） | 按上游说明下载并放入 BFA 预设目录 |
+| MBFA 对齐权重（`mbfa-latin`、`mbfa-cjk` 等） | HF: `Tabahi/mbfa-*` | **AGPL-3.0**（传染性更强） | `bash scripts/download_pretrained_models.sh bfa`（脚本不带参数时也已包含），下载到 `pretrained_models/bfa/` |
+| G2P 模型（`g2p_multilingual_byT5_small_100`） | HF: `charsiu/g2p_multilingual_byT5_small_100`（tokenizer 来自 `google/byt5-small`，Apache-2.0） | 上游模型卡未标注 | 同上，随 `bfa` 一并下载 |
+
+权重下载与加载（配置 `bfa.model_dir` / `bfa.g2p_model_dir`，见[配置参考](configuration_zh.md)）：
+
+```bash
+# 下载全部模型（含 bfa），或只下载 bfa：
+bash scripts/download_pretrained_models.sh [bfa]
+```
+
+下载后 `pretrained_models/bfa/` 布局如下，管线通过 `bfa.model_dir` 离线加载，不再访问 HF Hub：
+
+```
+pretrained_models/bfa/
+├── mbfa-latin/                       # 拉丁语族对齐模型（en-us 等）
+├── mbfa-cjk/                         # 中日韩语族对齐模型（zh 等）
+└── g2p_multilingual_byT5_small_100/  # G2P 模型
+    ├── config.json
+    ├── pytorch_model.bin
+    └── tokenizer/                    # ByT5 tokenizer
+```
+
+> [!NOTE]
+> 仅下载推理所需文件（`config.json` + `model.safetensors` 等），HF 仓库内的 `ckpt/` 训练检查点（仅供微调）不会下载。其他语族权重（`mbfa-cyrillic`、`mbfa-japanese` 等）不在脚本下载范围，如有需要可从 [Tabahi 的 HF 主页](https://huggingface.co/Tabahi) 手动获取并放入 `pretrained_models/bfa/<模型名>/`。
 
 代码层面只调用 pip 包（`pipelines/stage51_ctc_bfa/`），不引用 `third_party/`。
 

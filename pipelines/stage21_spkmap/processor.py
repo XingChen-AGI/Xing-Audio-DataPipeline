@@ -55,7 +55,7 @@ class SpeakerMappingProcessorConfig:
     intra_op_threads: int = 1
     embed_batch_size: int = 1
     min_speaker_duration_sec: float = 0.5
-    thresh_inner: float = 0.95
+    thresh_inner: float = 1000
     thresh_inter: float = 0.6
 
 
@@ -198,7 +198,7 @@ class SpeakerMappingProcessor:
         """执行单条样本处理。
 
         Args:
-            task_json: 任务字典，需包含 ``wav_path``、``rttm_path``、``save_path``、
+            task_json: 任务字典，需包含 ``wav_path``、``rttm_path``、
                 ``save_path_nomerge``、``save_path_raw_rttm``、``raw_rttm_path`` 字段。
 
         Returns:

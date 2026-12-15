@@ -71,6 +71,9 @@ graph LR
       "speaker": ["1"],
       "start": 2.63,
       "end": 20.68,
+      "start_raw": 2.50,
+      "end_raw": 21.00,
+      "cut_wav": "my-dataset__podcast/ep001__00000",
       "start_silence": true,
       "start_silence_sec": 0.15,
       "end_silence": true,
@@ -96,6 +99,10 @@ graph LR
         "norm_text": "你好世界",
         "punc_corrected_text": "你好，世界。",
         "speed": 4.48
+      },
+
+      "nvvasr_res": {
+        "text": "我想一下。[breath]我们明天再讨论吧。"
       },
 
       "text_sim_score": 0.95,
@@ -136,13 +143,13 @@ graph LR
 
 ### stage22 — 拼接与首尾调整
 
-在 `stage21_spkmap/` 上原地更新，追加：
+最终 segment 文档写入 `stage22_concat/`，追加：
 
 - `start_silence`, `end_silence`：是否含首尾静音；
 - `start_silence_sec`, `end_silence_sec`：静音时长；
 - `silence_list`：段内静音时间列表。
 
-> 未合并的中间结果写入 `stage21_spkmap_tmp/`；`stat concat` 也读取 `stage21_spkmap/`。
+> stage22 消费来自 `stage21_spkmap_tmp/` 的未合并骨架文档；`stat concat` 读取 `stage22_concat/`。
 
 ### stage30 — 语种识别
 
@@ -205,6 +212,9 @@ graph LR
 
 > `stage60_merge` 对 `*_res` 块只保留 `text / norm_text / punc_corrected_text / speed` 四个字段。Doris Sink 目前仅将 `qwen3asr_res` 与 `fireredasr2aed_res` 映射为独立列。
 
+> [!NOTE]
+> `nvvasr` 为副语言标注（呼吸/笑声/哭声/咳嗽/清嗓/叹气标签），不参与文本相似度计算，其 `nvvasr_res` 不经过主结构链路（`stage50_textsim` → `stage51` → `stage52`）。因此 `stage60_merge` 直接从 `stage31_asr/nvvasr/` 读取，按 `cut_wav` 补齐合并。
+
 ## 质量指标字段流转
 
 ```text
@@ -235,13 +245,12 @@ probs = np.load(path).astype(np.float32) / 1000.0
 `stage60_merge` 将各 stage 输出合并为每条音频一个 JSONL 文件：
 
 - **骨架**：以 `stage52_punc` 的 `speaker / start / end` 为骨架；
+- **Segment 标识字段**：保留 `cut_wav / start_raw / end_raw`（切片标识与静音调整前的原始起止时间）；
 - **对齐键**：从其他 stage 输出中按 `cut_wav` 匹配并追加字段；
+- **NVV-ASR 补齐**：`nvvasr_res`（副语言标注，不经过主结构链路）从 `stage31_asr/nvvasr/` 按 `cut_wav` 补齐；
 - **ASR 白名单**：仅保留 `text / norm_text / punc_corrected_text / speed`；
 - **质量字段重命名**：按 [质量指标字段流转](#质量指标字段流转) 映射；
 - **顶层字段**：`version / source_wav / source_wav_path / raw_audio_path / raw_sample_rate / audio_duration`。
-
-> [!NOTE]
-> 合并输出不再保留 `cut_wav` 字段。Doris 表为兼容历史数据保留 `cut_wav` 列，但默认导入为空字符串。
 
 ## Doris 展平结构
 
@@ -252,7 +261,7 @@ probs = np.load(path).astype(np.float32) / 1000.0
 | Key | `source_wav`, `seg_index` | VARCHAR / INT |
 | 文件级 | `version`, `source_wav_path`, `raw_audio_path`, `raw_sample_rate`, `audio_duration` | VARCHAR / INT / DOUBLE |
 | 领域 | `domain`, `domain_cn`, `subtopics`, `genre_ytb` | VARCHAR / STRING |
-| Segment | `speaker`, `seg_start`, `seg_end`, `start_silence`, `start_silence_sec`, `end_silence`, `end_silence_sec` | STRING / DOUBLE / BOOLEAN |
+| Segment | `speaker`, `seg_start`, `seg_end`, `start_raw`, `end_raw`, `start_silence`, `start_silence_sec`, `end_silence`, `end_silence_sec` | STRING / DOUBLE / BOOLEAN |
 | LID | `lid_lang`, `lid_confidence`, `lid_dur_s`, `lid_rtf` | VARCHAR / DOUBLE |
 | ASR | `qwen3_text`, `qwen3_norm_text`, `qwen3_punc_text`, `qwen3_speed` | STRING / DOUBLE |
 | ASR | `fire2aed_text`, `fire2aed_norm_text`, `fire2aed_punc_text`, `fire2aed_speed` | STRING / DOUBLE |
@@ -260,3 +269,6 @@ probs = np.load(path).astype(np.float32) / 1000.0
 | 其他 | `silence_list`, `cut_wav` | STRING |
 
 数组类型字段（`subtopics`、`speaker`、`silence_list`）以 JSON 字符串存储在 `STRING` 列中。完整表定义见 [`sink_db/doris/schema.sql`](../sink_db/doris/schema.sql)。
+
+> [!NOTE]
+> 已有表升级：`schema.sql` 末尾附有存量表新增 `start_raw / end_raw` 列的 `ALTER TABLE` 语句，新表直接执行建表语句即可。

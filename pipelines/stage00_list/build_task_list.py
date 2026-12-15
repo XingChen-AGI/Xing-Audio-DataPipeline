@@ -364,6 +364,8 @@ def generate_task_list(config: TaskListConfig) -> int:
         logger.warning("共 %d 个文件探测失败或未匹配根目录", failed)
 
     random.shuffle(buffer)
+    random.shuffle(buffer)
+    random.shuffle(buffer)
     with open(output, "w", encoding="utf-8") as f:
         f.write("\n".join(buffer) + "\n")
 

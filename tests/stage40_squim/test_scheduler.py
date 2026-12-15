@@ -29,7 +29,7 @@ def _make_runner(
         fail_log_path=tmp_path / "fail.log",
         processor_config=cfg,
         raw_dir=str(raw_dir) if raw_dir is not None else str(tmp_path),
-        spkmap_dir=str(tmp_path / "spkmap"),
+        seg_dir=str(tmp_path / "seg"),
         save_dir=str(tmp_path / "save"),
     )
     mock_proc = MagicMock()
@@ -84,8 +84,8 @@ class TestProcessSingleTaskPathAssembly:
         runner.process_single_task(task)
 
         assert task["save_path"] == str(tmp_path / "save" / "sub" / "deep.jsonl")
-        assert task["seg_path"] == str(tmp_path / "spkmap" / "sub" / "deep.jsonl")
-        # save_dir != spkmap_dir → 两路径必须不同（代码内 assert 保障）
+        assert task["seg_path"] == str(tmp_path / "seg" / "sub" / "deep.jsonl")
+        # save_dir != seg_dir → 两路径必须不同（代码内 assert 保障）
         assert task["save_path"] != task["seg_path"]
 
     def test_raw_not_under_raw_dir_raises(self, tmp_path: Path):
@@ -105,7 +105,7 @@ class TestLazyProcessorInit:
             fail_log_path=tmp_path / "f.log",
             processor_config=cfg,
             raw_dir=str(tmp_path),
-            spkmap_dir=str(tmp_path / "spk"),
+            seg_dir=str(tmp_path / "spk"),
             save_dir=str(tmp_path / "sv"),
         )
 
@@ -161,7 +161,7 @@ class TestDelegateToProcessor:
         assert result == (False, "boom")
 
     def test_assert_save_ne_seg_raises_when_dirs_equal(self, tmp_path: Path):
-        """save_dir == spkmap_dir 时，save_path == seg_path 触发 assert。"""
+        """save_dir == seg_dir 时，save_path == seg_path 触发 assert。"""
         cfg = SquimProcessorConfig(model_dir=str(tmp_path / "m"))
         runner = SquimPipelineRunner(
             config={},
@@ -170,7 +170,7 @@ class TestDelegateToProcessor:
             fail_log_path=tmp_path / "f.log",
             processor_config=cfg,
             raw_dir=str(tmp_path),
-            spkmap_dir=str(tmp_path),  # 与 save_dir 相同
+            seg_dir=str(tmp_path),  # 与 save_dir 相同
             save_dir=str(tmp_path),
         )
         mock_proc = MagicMock()

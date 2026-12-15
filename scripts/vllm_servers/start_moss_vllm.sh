@@ -4,7 +4,7 @@
 # 用法: ./start_moss_vllm.sh {start|stop|restart|status|health}
 # 配置: conf/pipeline.yaml -> vllm_servers.moss
 # !!!!!!!! 如果需要处理长音频需要将模型配置文件generation_config.json中max_new_tokens的值调大即可。
-# !!!!!!!! 如果输入音频长度超过限制，修改model_executor/models/moss_transcribe_diarize.py中147行左右的函数，直接改为
+# !!!!!!!! 如果输入音频长度超过限制，修改vllm源码 vllm/model_executor/models/moss_transcribe_diarize.py中147行左右的函数，直接改为
 # def _get_max_audio_samples(feature_extractor: Any) -> int:
 #    MAX_AUDIO_DURATION_S=5400
 #    return int(MAX_AUDIO_DURATION_S * feature_extractor.sampling_rate)
@@ -72,7 +72,7 @@ SERVER_IP="$(hostname -I | xargs)"
 PID_FILE="${SCRIPT_DIR}/vllm_moss_${SERVER_IP}.pid"
 LOG_DIR="${PROJECT_ROOT}/logs/vllm_servers/moss"
 LOG_FILE="${LOG_DIR}/moss_server_$(date '+%Y%m%d').log"
-URL_DIR="${LOG_DIR}/url_list_moss"
+URL_DIR="${SCRIPT_DIR}/url_list_moss"
 URL_FILE="${URL_DIR}/${SERVER_IP}"
 LIMIT_MM_PER_PROMPT='{"audio": {"count": 1, "length": 16000}}'
 # ==================== 工具函数 ====================

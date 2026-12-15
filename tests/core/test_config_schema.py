@@ -356,6 +356,8 @@ class TestForcedAlignConfigs:
         assert cfg.preset == "en-us"
         assert cfg.duration_max == 30.0
         assert cfg.batch_size == 8
+        assert cfg.model_dir == ""
+        assert cfg.g2p_model_dir == ""
 
 
 # ============================== DorisConfig ==============================
@@ -407,6 +409,16 @@ class TestAppConfigTopLevel:
         return {
             "pretrained_models": {"dir": "./models"},
             "run": {},
+            "lang_model": {
+                "mandarin_aliases": ["zh", "mandarin"],
+                "dialects": ["yue"],
+                "models": {
+                    "mandarin": ["fireredasr2aed"],
+                    "dialect": ["dialectasr"],
+                    "en": ["canary_qwen2.5b"],
+                    "fallback": ["whisper_large_v3"],
+                },
+            },
             "env": {},
             "data_dirs": {},
             "redis": {
@@ -553,6 +565,18 @@ class TestAppConfigTopLevel:
     def test_missing_task_raises(self):
         data = self._full_minimal()
         del data["task"]
+        with pytest.raises(ValidationError):
+            AppConfig(**data)
+
+    def test_missing_lang_model_raises(self):
+        data = self._full_minimal()
+        del data["lang_model"]
+        with pytest.raises(ValidationError):
+            AppConfig(**data)
+
+    def test_lang_model_missing_category_raises(self):
+        data = self._full_minimal()
+        del data["lang_model"]["models"]["fallback"]
         with pytest.raises(ValidationError):
             AppConfig(**data)
 

@@ -122,6 +122,9 @@ class TestMergeSegment:
             "speaker": "S01",
             "start": 1.0,
             "end": 4.5,
+            "start_raw": 0.9,
+            "end_raw": 4.6,
+            "cut_wav": "c1",
             "start_silence": False,
             "start_silence_sec": 0.0,
             "end_silence": True,
@@ -144,6 +147,9 @@ class TestMergeSegment:
         assert out["speaker"] == "S01"
         assert out["start"] == 1.0
         assert out["end"] == 4.5
+        assert out["start_raw"] == 0.9
+        assert out["end_raw"] == 4.6
+        assert out["cut_wav"] == "c1"
         assert out["fireredlid_res"] == {"lang": "zh"}
         assert out["silence_list"] == [0.1, 0.2]
         assert out["text_sim_score"] == 0.95
@@ -183,6 +189,80 @@ class TestMergeSegment:
         assert "dialectasr_res" not in out
 
 
+class TestMergeSegmentNvvasr:
+    """nvvasr_res 补齐逻辑：nvvasr 不参与文本相似度，需单独合并。"""
+
+    def test_nvvasr_res_merged_from_index(self, tmp_path: Path):
+        proc = _make_processor(tmp_path)
+        base_seg = {
+            "cut_wav": "c1",
+            "speaker": "S01",
+            "start": 0.0,
+            "end": 2.0,
+            "dialectasr_res": {"text": "hello"},
+        }
+        nvvasr_idx = {
+            "c1": {
+                "cut_wav": "c1",
+                "nvvasr_res": {
+                    "text": "我想一下。[breath]",
+                    "language": "zh",
+                    "extra": "drop_me",
+                },
+            }
+        }
+        out = proc._merge_segment(base_seg, "c1", {}, nvvasr_idx)
+
+        assert out["nvvasr_res"] == {"text": "我想一下。[breath]"}
+        assert "language" not in out["nvvasr_res"]
+        assert "extra" not in out["nvvasr_res"]
+
+    def test_nvvasr_base_structure_takes_precedence(self, tmp_path: Path):
+        """主结构中已有 nvvasr_res 时不被覆盖（向后兼容）。"""
+        proc = _make_processor(tmp_path)
+        base_seg = {
+            "cut_wav": "c1",
+            "speaker": "S01",
+            "start": 0.0,
+            "end": 2.0,
+            "nvvasr_res": {"text": "from_main", "speed": 4.0},
+        }
+        nvvasr_idx = {"c1": {"cut_wav": "c1", "nvvasr_res": {"text": "from_stage31"}}}
+        out = proc._merge_segment(base_seg, "c1", {}, nvvasr_idx)
+
+        assert out["nvvasr_res"] == {"text": "from_main", "speed": 4.0}
+
+    def test_nvvasr_missing_cut_wav_skipped(self, tmp_path: Path):
+        proc = _make_processor(tmp_path)
+        base_seg = {
+            "cut_wav": "c1",
+            "speaker": "S01",
+            "start": 0.0,
+            "end": 2.0,
+        }
+        nvvasr_idx = {"other": {"cut_wav": "other", "nvvasr_res": {"text": "x"}}}
+        out = proc._merge_segment(base_seg, "c1", {}, nvvasr_idx)
+
+        assert "nvvasr_res" not in out
+
+    def test_nvvasr_empty_index_noop(self, tmp_path: Path):
+        proc = _make_processor(tmp_path)
+        base_seg = {"cut_wav": "c1", "speaker": "S01", "start": 0.0, "end": 2.0}
+        out = proc._merge_segment(base_seg, "c1", {}, {})
+        assert "nvvasr_res" not in out
+
+        out = proc._merge_segment(base_seg, "c1", {}, None)
+        assert "nvvasr_res" not in out
+
+    def test_nvvasr_non_dict_res_skipped(self, tmp_path: Path):
+        proc = _make_processor(tmp_path)
+        base_seg = {"cut_wav": "c1", "speaker": "S01", "start": 0.0, "end": 2.0}
+        nvvasr_idx = {"c1": {"cut_wav": "c1", "nvvasr_res": "not_a_dict"}}
+        out = proc._merge_segment(base_seg, "c1", {}, nvvasr_idx)
+
+        assert "nvvasr_res" not in out
+
+
 class TestMergeIntegration:
     def test_merge_returns_none_when_main_missing(self, tmp_path: Path):
         proc = _make_processor(tmp_path)
@@ -203,6 +283,8 @@ class TestMergeIntegration:
                     "speaker": "S01",
                     "start": 0.0,
                     "end": 3.0,
+                    "start_raw": 0.0,
+                    "end_raw": 3.2,
                     "dialectasr_res": {"norm_text": "你好世界", "speed": 4.0},
                 }
             ],
@@ -212,12 +294,23 @@ class TestMergeIntegration:
             "segments": [{"cut_wav": "seg1", "pesq_score": 3.1, "stoi_score": 0.9, "si_sdr": 8.5}]
         }
 
+        nvvasr_data = {
+            "segments": [
+                {
+                    "cut_wav": "seg1",
+                    "nvvasr_res": {"text": "我想一下。[breath]", "language": None},
+                }
+            ]
+        }
+
         def fake_load(path_obj):
             path_str = str(path_obj)
             if "stage52_punc" in path_str and path_str.endswith("test_sample.jsonl"):
                 return main_data
             if "stage40_squim" in path_str and path_str.endswith("test_sample.jsonl"):
                 return squim_data
+            if "nvvasr" in path_str and path_str.endswith("test_sample.jsonl"):
+                return nvvasr_data
             if path_str.endswith("source.jsonl"):
                 return {"raw_sample_rate": 44100, "audio_duration": 10.5}
             return None
@@ -233,9 +326,14 @@ class TestMergeIntegration:
         assert result["audio_duration"] == 10.5
         seg = result["segments"][0]
         assert seg["speaker"] == "S01"
+        assert seg["cut_wav"] == "seg1"
+        assert seg["start_raw"] == 0.0
+        assert seg["end_raw"] == 3.2
         assert seg["pesq_score"] == 3.1
         assert seg["stoi_score"] == 0.9
         assert seg["si_sdr_score"] == 8.5
+        # nvvasr 结果从 stage31_asr/nvvasr 补齐，且按白名单收口
+        assert seg["nvvasr_res"] == {"text": "我想一下。[breath]"}
 
     def test_process_writes_save_path(self, tmp_path: Path):
         proc = _make_processor(tmp_path)

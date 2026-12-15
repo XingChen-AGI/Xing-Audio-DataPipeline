@@ -32,7 +32,6 @@ def main() -> None:
     parser.add_argument("--raw_dir", type=str, required=True, help="原始音频目录")
     parser.add_argument("--spkdiar_dir", type=str, required=True, help="说话人分离结果目录")
     parser.add_argument("--spkmap_dir", type=str, required=True, help="说话人映射结果目录")
-    parser.add_argument("--spkmap_tmp_dir", type=str, required=True, help="说话人映射临时目录")
     parser.add_argument("--config_path", type=str, required=True, help="YAML 配置文件路径")
     parser.add_argument("--task_name", type=str, required=True, help="Redis 任务名称")
     args = parser.parse_args()
@@ -80,7 +79,6 @@ def main() -> None:
         raw_dir=args.raw_dir,
         spkdiar_dir=args.spkdiar_dir,
         spkmap_dir=args.spkmap_dir,
-        spkmap_tmp_dir=args.spkmap_tmp_dir,
         mail_config=config.get("alert_mail"),
         log_path=Path(f"{args.log_path}.log"),
         log_level=log_level,

@@ -19,6 +19,29 @@ class RunConfig(BaseModel):
     asr_engines: str = ""
 
 
+class LangModelMappingConfig(BaseModel):
+    """单个语种类别的模型列表（有序，首位为主选模型）。"""
+
+    mandarin: list[str]
+    dialect: list[str]
+    en: list[str]
+    fallback: list[str]
+
+
+class LangModelConfig(BaseModel):
+    """语种 → ASR 模型映射（lang_to_model 加载）。
+
+    Attributes:
+        mandarin_aliases: 视为普通话的语种标识列表。
+        dialects: 支持的中文方言代码（前缀 "zh " 组合生效）。
+        models: 各语种类别的 ASR 模型列表。
+    """
+
+    mandarin_aliases: list[str]
+    dialects: list[str]
+    models: LangModelMappingConfig
+
+
 class DataDirsConfig(BaseModel):
     raw_dir: str = ""
     output_base: str = ""
@@ -364,6 +387,8 @@ class BfaConfig(BaseModel):
     preset: str = "en-us"
     duration_max: float = 30.0
     batch_size: int = 8
+    model_dir: str = ""       # BFA 对齐权重目录（相对 pretrained_models.dir）；空 = BFA 自行下载
+    g2p_model_dir: str = ""   # G2P 模型目录（相对 model_dir）；空 = BFA 自行下载
 
 
 # ========== Doris 配置 ==========
@@ -383,6 +408,7 @@ class DorisConfig(BaseModel):
 class AppConfig(BaseModel):
     pretrained_models: PretrainedModelsConfig
     run: RunConfig
+    lang_model: LangModelConfig
     env: EnvConfig
     data_dirs: DataDirsConfig
     redis: RedisConfig

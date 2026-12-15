@@ -177,7 +177,7 @@ if [[ "${SKIP_STAGE00}" == false ]]; then
         --search_roots ${SEARCH_ROOTS} \
         --output_jsonl "${AUDIO_LIST_PATH}" \
         --raw_dir "${RAW_DIR}" \
-        --output_base "${OUTPUT_BASE}"/demucs/
+        --output_base "${OUTPUT_BASE%/}"/demucs/
 fi
 
 # --------------------------------------------------

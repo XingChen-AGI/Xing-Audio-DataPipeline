@@ -8,7 +8,7 @@
 
 Xing-Audio-DataPipeline 可将播客、访谈、视频音频、方言录音等原始音频转换为结构化语音数据集，用于语音识别（ASR）、语音合成（TTS）和语音基础模型训练。管线集成了基于说话人的语音切分、语音转写、音文对齐和多维质量评估等功能，并采用分布式任务执行架构，支持百万小时级语音数据生产。
 
-[English](README.md) | **简体中文** | [项目文档](docs/README.md)
+[English](README.md) | **简体中文** | [项目文档](docs/README_zh.md)
 
 ## 项目概览
 
@@ -75,20 +75,20 @@ pip install -r requirements/requirements_vllm.txt --extra-index-url https://whee
 # ByteSep 音源分离后端
 conda create -n bytesep -y python=3.7
 conda activate bytesep
-pip install bytesep==0.1.1
+pip install -r requirements/requirements_bytesep.txt
 
 # Bournemouth Forced Aligner 强制对齐后端
 conda create -n bfa -y python=3.12
 conda activate bfa
-pip install bournemouth-forced-aligner
+pip install -r requirements/requirements_bfa.txt
 
 # 搜索音频文件使用
 apt install fd-find 
 ```
 
-如果需要使用 `third_party/Canary-Qwen-2.5b-vllm` 和 `third_party/FireRedASR2S`，请按照各自的文档安装依赖。
+如果需要使用 `third_party/Canary-Qwen-2.5b-vllm` 和 `third_party/FireRedASR2S`，请按照各自的文档安装依赖，同时需要安装redis==7.4.0。
 
-在 `conf/pipeline.yaml` 中，将 `env.conda_activate_script` 设置为本机 Conda 激活脚本的路径，并通过 `stages.<key>.conda_env` 为各启用的处理阶段指定 Conda 环境。各模型后端的具体要求见[配置指南](docs/configuration.md)和[模型清单](docs/models.md)。
+在 `conf/pipeline.yaml` 中，将 `env.conda_activate_script` 设置为本机 Conda 激活脚本的路径，并通过 `stages.<key>.conda_env` 为各启用的处理阶段指定 Conda 环境。各模型后端的具体要求见[配置指南](docs/configuration_zh.md)和[模型清单](docs/models_zh.md)。
 
 ### 3. 启动 Redis
 
@@ -106,7 +106,7 @@ sudo systemctl enable redis-server
 ### 4. 下载模型权重
 
 > [!IMPORTANT]
-> 部分第三方模型权重（如 `htdemucs`、`voxblink2_samresnet100_ft` 和 `mms_fa`）仅限研究或非商业用途。下载权重或进行商业部署前，请查阅[模型清单及许可证](docs/models.md)。核心代码仓库采用的 Apache 2.0 许可证并不适用于所有第三方模型。
+> 部分第三方模型权重（如 `htdemucs`、`voxblink2_samresnet100_ft` 和 `mms_fa`）仅限研究或非商业用途。下载权重或进行商业部署前，请查阅[模型清单](docs/models_zh.md)。核心代码仓库采用的 Apache 2.0 许可证并不适用于所有第三方模型或代码。
 
 ```bash
 # 激活环境
@@ -116,7 +116,7 @@ conda activate xing_audio_dp
 bash scripts/download_pretrained_models.sh
 
 # 也可以按需下载指定模型，已有文件会自动跳过
-bash scripts/download_pretrained_models.sh bytesep campplus
+bash scripts/download_pretrained_models.sh FireRedASR2-AED
 ```
 
 下载的模型必须与配置中启用的处理阶段及模型后端一致。上述按需下载示例并不包含运行完整管线所需的全部模型。
@@ -131,7 +131,7 @@ conda activate xing_audio_dp
 # 生成音频清单并初始化任务队列
 bash scripts/run_task_manager.sh \
     --dataset testdata \
-    --search_roots "$PWD/tests/assest/audio"
+    --search_roots "$PWD/tests/assets/audio"
 
 # 按配置运行数据管线
 bash scripts/run_pipeline.sh --dataset testdata
@@ -163,7 +163,7 @@ bash scripts/run_pipeline.sh --dataset testdata
 source_audio_path = Path(raw_audio_path.replace(raw_dir, output_base)).with_suffix('.flac')
 ```
 
-`raw_dir` 必须设置为完整的公共路径前缀，而不能是路径中任意一段字符串。各阶段的输出目录为 `${output_base}/${stage_name}/`。运行环境和并发参数的配置方法见[配置指南](docs/configuration.md)。
+`raw_dir` 必须设置为完整的公共路径前缀，而不能是路径中任意一段字符串。各阶段的输出目录为 `${output_base}/${stage_name}/`。运行环境和并发参数的配置方法见[配置指南](docs/configuration_zh.md)。
 
 ### 2. 初始化任务（每次配置数据集时执行一次）
 
@@ -249,7 +249,7 @@ flowchart TD
 
 系统通过 Redis 集中管理任务队列，按数据集和处理阶段区分队列。Worker 主动从 Redis 拉取任务，并反馈任务完成或失败的状态。Lua 脚本保证任务状态迁移的原子性。失败或超时的任务可通过恢复命令重新加入队列。Worker 负责生成各阶段的处理结果并记录执行日志，Doris 入库则在标注汇总后独立执行。
 
-具体实现见[架构说明](docs/architecture.md)和[Redis 任务队列指南](docs/redis_task_queue.md)。
+具体实现见[架构说明](docs/architecture_zh.md)和[Redis 任务队列指南](docs/redis_task_queue_zh.md)。
 
 ### 并行处理与推理优化
 
@@ -267,7 +267,7 @@ flowchart TD
 | 计算节点 | 准备各阶段的运行环境和模型依赖，配置 Worker 并发度并执行任务。 |
 | 数据存储 | 确保相关 Worker 能够访问输入音频及所需的上游处理结果，保持输出路径一致。 |
 
-关于启动器与 Worker 的启动方式、处理阶段的触发机制以及 vLLM 服务的生命周期管理，请参见[分布式执行指南](docs/distributed_execution.md)。不要在每个计算节点上重复初始化同一数据集的任务队列。
+关于启动器与 Worker 的启动方式、处理阶段的触发机制以及 vLLM 服务的生命周期管理，请参见[分布式执行指南](docs/distributed_execution_zh.md)。不要在每个计算节点上重复初始化同一数据集的任务队列。
 
 ### 性能调优
 
@@ -280,7 +280,7 @@ flowchart TD
 | 运行更大的模型 | 模型后端及其支持的张量并行、数据并行配置。 |
 | 缓解性能瓶颈 | 各阶段的资源分配、GPU 显存、音频及中间结果的 I/O、模型服务的处理能力。 |
 
-具体配置项、环境变量覆盖方式及调优选项见[配置指南](docs/configuration.md)。仅增加 Worker 数量并不能保证吞吐量线性增长。
+具体配置项、环境变量覆盖方式及调优选项见[配置指南](docs/configuration_zh.md)。仅增加 Worker 数量并不能保证吞吐量线性增长。
 
 ## 任务监控与恢复
 
@@ -307,7 +307,7 @@ python -m pipelines.cli redis --task_name "$TASK_NAME" --mode stop
 python -m pipelines.cli redis --task_name "$TASK_NAME" --mode continue
 ```
 
-重试前，请检查 Worker 日志并解决实际故障。任务状态迁移和恢复机制的详细说明见[Redis 任务队列指南](docs/redis_task_queue.md)。
+重试前，请检查 Worker 日志并解决实际故障。任务状态迁移和恢复机制的详细说明见[Redis 任务队列指南](docs/redis_task_queue_zh.md)。
 
 ## 常见使用场景
 
@@ -335,7 +335,7 @@ bash scripts/run_task_manager.sh \
     --asr_engines canary,whisper,frdasr,dialectasr,qwen3asr,nvvasr
 ```
 
-仅启用已准备好依赖和模型权重、且满足许可证要求的 ASR 引擎。支持的引擎列表及模型要求见[模型清单](docs/models.md)。
+仅启用已准备好依赖和模型权重、且满足许可证要求的 ASR 引擎。支持的引擎列表及模型要求见[模型清单](docs/models_zh.md)。
 
 ### 使用已有的音频清单
 
@@ -362,13 +362,14 @@ bash scripts/run_task_manager.sh \
 <output_base>/
 ├── my-dataset.jsonl       # 音频清单的默认位置，可通过配置修改
 ├── stage10_demucs/
-├── stage20_spkdiar/
+├── stage21_spkmap/        # global speaker rttm result（.raw.jsonl, .jsonl）
+├── stage22_concat/        # 最终 segment 文档
 ├── ...                    # 其他已启用阶段的输出目录
 ├── stage60_merge/         # 汇总标注结果
 └── statis/                # 运行 run_stat.sh 后生成的统计结果
 ```
 
-汇总标注包含各阶段已生成的时间戳、说话人标签、语种和转写信息、音文对齐信息以及质量指标。与下游工具集成时，请以实际汇总记录及 [Doris 字段映射](docs/doris_sink.md)为准，具体字段取决于已配置的处理阶段。
+汇总标注包含各阶段已生成的时间戳、说话人标签、语种和转写信息、音文对齐信息以及质量指标。与下游工具集成时，请以实际汇总记录及 [Doris 字段映射](docs/doris_sink_zh.md)为准，具体字段取决于已配置的处理阶段。
 
 ### 数据集统计（单节点）
 
@@ -383,7 +384,7 @@ bash scripts/run_stat.sh --dataset my-dataset --stat_only dnsmos
 
 ### 导入 Apache Doris（可选）
 
-入库模块独立于数据处理管线运行，以 `stage60_merge` 的输出作为输入。使用前，请参照[Doris 安装指南](docs/doris_install_guide.md)搭建数据库，使用 [`sink_db/doris/schema.sql`](sink_db/doris/schema.sql) 创建 `speech_data.audio_segments` 表，并在 `conf/sink_db/doris.yaml` 中配置连接凭据。
+入库模块独立于数据处理管线运行，以 `stage60_merge` 的输出作为输入。使用前，请参照[Doris 安装指南](docs/doris_install_guide_zh.md)搭建数据库，使用 [`sink_db/doris/schema.sql`](sink_db/doris/schema.sql) 创建 `speech_data.audio_segments` 表，并在 `conf/sink_db/doris.yaml` 中配置连接凭据。
 
 ```bash
 bash scripts/run_sink.sh --dataset my-dataset
@@ -392,7 +393,7 @@ bash scripts/run_sink.sh --dataset my-dataset
 bash scripts/run_sink.sh --merge_dir /path/to/stage60_merge
 ```
 
-Stream Load 导入方式、字段映射和配置说明见[Doris 入库指南](docs/doris_sink.md)。
+Stream Load 导入方式、字段映射和配置说明见[Doris 入库指南](docs/doris_sink_zh.md)。
 
 ## 开发与基准测试
 
@@ -404,7 +405,7 @@ Stream Load 导入方式、字段映射和配置说明见[Doris 入库指南](do
 2. 在 `pipelines/core/stage_registry.py::STAGES` 中注册 `StageSpec`，填写所需的 `entry_module`、`redis_suffix`、`use_gpu`、`yaml_key`、`extra_args` 和 `vllm_config_key` 等字段。
 3. 在 `conf/pipeline.yaml.example` 的 `stages:` 下添加该阶段的运行环境及并发参数。
 4. 路径参数使用 `{raw_dir}` 和 `{output_base}` 等可配置的占位符，避免硬编码路径。
-5. 如果该阶段需要输出统计信息，请在 `STATS` 中注册 `StatSpec`。按照[开发指南](docs/development_guide.md)验证任务初始化及流程集成是否正常。
+5. 如果该阶段需要输出统计信息，请在 `STATS` 中注册 `StatSpec`。按照[开发指南](docs/development_guide_zh.md)验证任务初始化及流程集成是否正常。
 
 ### 运行测试
 
@@ -434,15 +435,15 @@ bash scripts/run_pytest.sh tests/stage41_dnsmos
 
 | 文档 | 说明 |
 | --- | --- |
-| [文档索引](docs/README.md) | 推荐阅读顺序及入口脚本。 |
-| [系统架构](docs/architecture.md) | 系统设计和核心组件。 |
-| [Redis 任务队列](docs/redis_task_queue.md) | 任务状态、原子状态迁移和任务恢复。 |
-| [分布式执行](docs/distributed_execution.md) | 流程编排、启动器、Worker 及 vLLM 服务。 |
-| [配置指南](docs/configuration.md) | 配置项、配置覆盖方式及性能调优。 |
-| [模型清单](docs/models.md) | 模型权重、模型后端及第三方许可证。 |
-| [开发指南](docs/development_guide.md) | 处理阶段的开发与接入。 |
-| [Doris 安装指南](docs/doris_install_guide.md) | 数据库搭建。 |
-| [Doris 入库指南](docs/doris_sink.md) | 数据导入及字段映射。 |
+| [文档索引](docs/README_zh.md) | 推荐阅读顺序及入口脚本。 |
+| [系统架构](docs/architecture_zh.md) | 系统设计和核心组件。 |
+| [Redis 任务队列](docs/redis_task_queue_zh.md) | 任务状态、原子状态迁移和任务恢复。 |
+| [分布式执行](docs/distributed_execution_zh.md) | 流程编排、启动器、Worker 及 vLLM 服务。 |
+| [配置指南](docs/configuration_zh.md) | 配置项、配置覆盖方式及性能调优。 |
+| [模型清单](docs/models_zh.md) | 模型权重、模型后端及第三方许可证。 |
+| [开发指南](docs/development_guide_zh.md) | 处理阶段的开发与接入。 |
+| [Doris 安装指南](docs/doris_install_guide_zh.md) | 数据库搭建。 |
+| [Doris 入库指南](docs/doris_sink_zh.md) | 数据导入及字段映射。 |
 | [基准测试](benchmark/README.md) | 核心处理阶段的性能评测。 |
 
 ## 常见问题与故障排查
@@ -495,4 +496,4 @@ bash scripts/run_pytest.sh tests/stage41_dnsmos
 | 范围 | 许可证及使用条件 | 说明 |
 | --- | --- | --- |
 | 核心管线代码 | Apache License 2.0；满足相关条件时可商用 | 核心代码开源。如需将完整管线用于商业用途，用户须使用所提供的可商用替代模块替换不可商用的第三方模块，并承担相应责任。 |
-| 第三方代码及模型权重 | 遵循各自的许可证 | 本仓库不分发模型权重，部分模型权重仅限研究或非商业用途。使用前请查阅[模型清单](docs/models.md)及相应上游项目的许可证。 |
+| 第三方代码及模型权重 | 遵循各自的许可证 | 本仓库不分发模型权重，部分模型权重仅限研究或非商业用途。使用前请查阅[模型清单](docs/models_zh.md)及相应上游项目的许可证。 |

@@ -27,7 +27,7 @@ def _make_runner(
     *,
     processor: MagicMock | None = None,
     raw_dir: str | None = None,
-    spkmap_dir: str | None = None,
+    seg_dir: str | None = None,
     save_dir: str | None = None,
 ) -> FullbandPipelineRunner:
     cfg = FullbandProcessorConfig()
@@ -38,7 +38,7 @@ def _make_runner(
         fail_log_path=tmp_path / "fail.log",
         processor_config=cfg,
         raw_dir=str(raw_dir if raw_dir is not None else tmp_path / "raw"),
-        spkmap_dir=str(spkmap_dir if spkmap_dir is not None else tmp_path / "spkmap"),
+        seg_dir=str(seg_dir if seg_dir is not None else tmp_path / "seg"),
         save_dir=str(save_dir if save_dir is not None else tmp_path / "save"),
     )
     if processor is not None:
@@ -65,7 +65,7 @@ class TestProcessSingleTaskPathAssembly:
         passed = mock_proc.process.call_args[0][0]
         assert passed["audio_path"] == "/ext/a.flac"
         assert str(passed["save_path"]) == str(tmp_path / "save" / "a" / "x.jsonl")
-        assert str(passed["seg_path"]) == str(tmp_path / "spkmap" / "a" / "x.jsonl")
+        assert str(passed["seg_path"]) == str(tmp_path / "seg" / "a" / "x.jsonl")
         # 原键保留，额外字段随字典一起透传
         assert passed["raw_audio_path"] == str(raw_audio)
         assert passed["id"] == "tag__x"
@@ -87,7 +87,7 @@ class TestProcessSingleTaskPathAssembly:
         assert passed is task
         assert task["audio_path"] == "/ext/b.wav"
         assert task["save_path"] == str(tmp_path / "save" / "b" / "y.jsonl")
-        assert task["seg_path"] == str(tmp_path / "spkmap" / "b" / "y.jsonl")
+        assert task["seg_path"] == str(tmp_path / "seg" / "b" / "y.jsonl")
         assert task["keep_me"] is True
 
     def test_returns_processor_result_directly(self, tmp_path: Path):
@@ -117,7 +117,7 @@ class TestLazyInit:
             fail_log_path=tmp_path / "fail.log",
             processor_config=cfg,
             raw_dir=str(tmp_path / "raw"),
-            spkmap_dir=str(tmp_path / "spkmap"),
+            seg_dir=str(tmp_path / "seg"),
             save_dir=str(tmp_path / "save"),
         )
 

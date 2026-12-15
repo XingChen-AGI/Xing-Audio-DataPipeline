@@ -66,7 +66,7 @@ SERVER_IP="$(hostname -I | xargs)"
 LOG_DIR="${PROJECT_ROOT}/logs/vllm_servers/canary/${SERVER_IP}"
 PID_FILE="${SCRIPT_DIR}/vllm_canary_${SERVER_IP}.pid"
 LOG_FILE="${LOG_DIR}/server_$(date '+%Y%m%d').log"
-URL_DIR="${LOG_DIR}/url_list_canary"
+URL_DIR="${SCRIPT_DIR}/url_list_canary"
 URL_FILE="${URL_DIR}/${SERVER_IP}"
 
 # ==================== 工具函数 ====================

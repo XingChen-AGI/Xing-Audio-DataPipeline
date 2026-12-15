@@ -2,8 +2,8 @@
 """统计 stage22_concat 生成的 JSONL 中满足条件的片段时长分布。
 
 用法:
-    python3 stat_concat.py --audio_list_path /path/to/tasks.jsonl --jsonl_path_mode raw_replace --raw_dir /data/raw --jsonl_subdir /data/output/stage21_spkmap
-    python3 stat_concat.py --audio_list_path /path/to/tasks.jsonl --jsonl_path_mode raw_replace --raw_dir /data/raw --jsonl_subdir /data/output/stage21_spkmap --output report.json
+    python3 stat_concat.py --audio_list_path /path/to/tasks.jsonl --jsonl_path_mode raw_replace --raw_dir /data/raw --jsonl_subdir /data/output/stage22_concat
+    python3 stat_concat.py --audio_list_path /path/to/tasks.jsonl --jsonl_path_mode raw_replace --raw_dir /data/raw --jsonl_subdir /data/output/stage22_concat --output report.json
 
 说明:
     从 ``--audio_list_path`` 逐行读取路径，按 ``--jsonl_path_mode`` 推导输出

@@ -48,6 +48,9 @@ class BfaTokenTimestampProcessorConfig:
         batch_size: 批大小（兼容接口，BFA 内部逐句处理）。
         device: 推理设备。
         field: ASR 结果字段名列表。
+        model_dir: BFA 对齐模型目录（含 ``mbfa-latin/`` 等子目录）；空串表示由
+            BFA 自行从 HF Hub 下载。
+        g2p_model_dir: BFA G2P 模型目录；空串表示由 BFA 自行从 HF Hub 下载。
     """
 
     preset: str
@@ -55,6 +58,8 @@ class BfaTokenTimestampProcessorConfig:
     batch_size: int
     field: list[str]
     device: str = "cpu"
+    model_dir: str = ""
+    g2p_model_dir: str = ""
 
 
 class BfaTokenTimestampProcessor:
@@ -83,6 +88,8 @@ class BfaTokenTimestampProcessor:
                 preset=self.config.preset,
                 duration_max=self.config.duration_max,
                 batch_size=self.config.batch_size,
+                model_dir=self.config.model_dir,
+                g2p_model_dir=self.config.g2p_model_dir,
             )
         return self._aligner
 

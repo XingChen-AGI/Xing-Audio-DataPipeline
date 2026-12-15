@@ -53,6 +53,7 @@ bash scripts/download_pretrained_models.sh htdemucs voxblink2_samresnet100_ft
 | `squim` | `download.pytorch.org/torchaudio/models/squim_objective_dns2020.pth` | `pretrained_models/squim/squim_objective_dns2020.pth` | stage40_squim |
 | `deepfilternet` | HF: `Gaurox/frameshift-models/.../deepfilternet3_onnx/enc.onnx` | `pretrained_models/deepfilternet/enc.onnx` | stage44_dfnsnr |
 | `mms_fa/checkpoints` | `dl.fbaipublicfiles.com/mms/torchaudio/ctc_alignment_mling_uroman/model.pt` | `pretrained_models/mms_fa/checkpoints/model.pt` | stage51_ctc (mms_fa) |
+| `bfa` | HF: `Tabahi/mbfa-latin` + `Tabahi/mbfa-cjk` + `charsiu/g2p_multilingual_byT5_small_100` + `google/byt5-small` (tokenizer) | `pretrained_models/bfa/` (containing `mbfa-latin/`, `mbfa-cjk/`, `g2p_multilingual_byT5_small_100/` and its `tokenizer/`) | stage51_ctc_bfa (bfa) |
 
 > [!TIP]
 > Model names double as script arguments. For example, to run only the `bytesep` backend, execute `bash scripts/download_pretrained_models.sh bytesep` — no need to download the Demucs weights.
@@ -68,12 +69,35 @@ The following weights are too large to be distributed via the git repository (al
 
 ## BFA Forced Alignment Notes
 
-BFA = Bournemouth Forced Aligner. It consists of two independent components with **different licenses**:
+BFA = Bournemouth Forced Aligner. It consists of several independent components with **different licenses**:
 
 | Component | Source | License | Installation |
 |---|---|---|---|
 | The Python package itself | PyPI: `bournemouth-forced-aligner` | **GPLv3** (copyleft) | `pip install bournemouth-forced-aligner` |
-| MBFA-latin preset weights | HF: `Tabahi/mbfa-latin` | **AGPL-3.0** (stronger copyleft) | Download per the upstream instructions and place into the BFA preset directory |
+| MBFA alignment weights (`mbfa-latin`, `mbfa-cjk`, ...) | HF: `Tabahi/mbfa-*` | **AGPL-3.0** (stronger copyleft) | `bash scripts/download_pretrained_models.sh bfa` (also included when the script runs without arguments), downloaded into `pretrained_models/bfa/` |
+| G2P model (`g2p_multilingual_byT5_small_100`) | HF: `charsiu/g2p_multilingual_byT5_small_100` (tokenizer from `google/byt5-small`, Apache-2.0) | Not specified on the upstream model card | Same as above, downloaded together with `bfa` |
+
+Weight download & loading (via `bfa.model_dir` / `bfa.g2p_model_dir`, see the [configuration reference](configuration.md)):
+
+```bash
+# Download all models (BFA included), or BFA alone:
+bash scripts/download_pretrained_models.sh [bfa]
+```
+
+After the download, `pretrained_models/bfa/` has the following layout; the pipeline loads it offline through `bfa.model_dir` and no longer reaches the HF Hub:
+
+```
+pretrained_models/bfa/
+├── mbfa-latin/                       # Latin-group alignment model (en-us, ...)
+├── mbfa-cjk/                         # CJK-group alignment model (zh, ...)
+└── g2p_multilingual_byT5_small_100/  # G2P model
+    ├── config.json
+    ├── pytorch_model.bin
+    └── tokenizer/                    # ByT5 tokenizer
+```
+
+> [!NOTE]
+> Only the files needed for inference (`config.json` + `model.safetensors`, etc.) are downloaded; the `ckpt/` training checkpoints kept in the HF repositories (fine-tuning only) are skipped. Weights for other language groups (`mbfa-cyrillic`, `mbfa-japanese`, ...) are not covered by the script; fetch them manually from [Tabahi on the HF Hub](https://huggingface.co/Tabahi) into `pretrained_models/bfa/<model_name>/` if needed.
 
 At the code level, only the pip package is invoked (`pipelines/stage51_ctc_bfa/`); `third_party/` is not referenced.
 

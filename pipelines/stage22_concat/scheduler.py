@@ -32,9 +32,8 @@ class SegmentConcatPipelineRunner(RedisProcessTaskRunner):
         fail_log_path: Path,
         processor_config: SegmentConcatProcessorConfig,
         raw_dir: str,
-        spkdiar_dir: str,
+        save_dir: str,
         spkmap_dir: str,
-        spkmap_tmp_dir: str,
         mail_config: dict[str, Any] | None = None,
         log_path: Path | None = None,
         log_level: str = "INFO",
@@ -48,9 +47,8 @@ class SegmentConcatPipelineRunner(RedisProcessTaskRunner):
             fail_log_path: 失败日志文件路径。
             processor_config: stage22_concat 处理器配置，透传给子进程内的 Processor。
             raw_dir: 原始音频目录，用于路径替换。
-            spkdiar_dir: 说话人分离结果目录，用于路径替换。
-            spkmap_dir: 说话人映射结果目录，用于路径替换。
-            spkmap_tmp_dir: 说话人映射临时目录，用于路径替换。
+            save_dir: stage22_concat 结果保存目录（最终 segments 输出）。
+            spkmap_dir: 说话人映射临时目录（stage21 未合并输出，stage22 输入）。
             mail_config: 邮件告警配置。
         """
         super().__init__(
@@ -60,9 +58,8 @@ class SegmentConcatPipelineRunner(RedisProcessTaskRunner):
         self._processor: SegmentConcatProcessor | None = None
         self._processor_config = processor_config
         self.raw_dir = raw_dir
-        self.spkdiar_dir = spkdiar_dir
+        self.save_dir = save_dir
         self.spkmap_dir = spkmap_dir
-        self.spkmap_tmp_dir = spkmap_tmp_dir
 
     def process_single_task(
         self,
@@ -86,16 +83,16 @@ class SegmentConcatPipelineRunner(RedisProcessTaskRunner):
         wav_path = Path(task_json["source_audio_path"])
         if not wav_path.exists():
             wav_path = wav_path.with_suffix(".wav")
-        save_path = replace_raw_dir(raw_path, self.raw_dir, self.spkmap_dir).with_suffix(".jsonl")
-        save_path_nomerge = replace_raw_dir(
-            raw_path, self.raw_dir, self.spkmap_tmp_dir
+        save_path = replace_raw_dir(raw_path, self.raw_dir, self.save_dir).with_suffix(".jsonl")
+        read_spkmap_path = replace_raw_dir(
+            raw_path, self.raw_dir, self.spkmap_dir
         ).with_suffix(".jsonl")
         wav_path_16k = wav_path.with_suffix(f".16k{wav_path.suffix}")
         vad_path = wav_path.with_suffix(".npy")
 
         task_json["wav_path"] = str(wav_path)
         task_json["save_path"] = str(save_path)
-        task_json["save_path_nomerge"] = str(save_path_nomerge)
+        task_json["read_spkmap_path"] = str(read_spkmap_path)
         task_json["wav_path_16k"] = str(wav_path_16k)
         task_json["vad_path"] = str(vad_path)
         success, info = self._processor.process(task_json)

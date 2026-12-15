@@ -270,7 +270,7 @@ python benchmark/asr/eval/compute_wer.py \
 }
 ```
 
-`fireredlid_res.lang` 决定使用的 ASR 引擎 (通过 `lang_to_model()` 映射)。
+`fireredlid_res.lang` 决定使用的 ASR 引擎 (通过 `lang_to_model()` 映射, 映射关系配置于 `pipeline.yaml` 的 `lang_model` 块)。
 
 **参考标注格式** (JSONL):
 ```json

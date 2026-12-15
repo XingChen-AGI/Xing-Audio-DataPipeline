@@ -53,8 +53,8 @@ class TestMainArgumentParsing:
                 str(log_prefix),
                 "--raw_dir",
                 "/raw",
-                "--spkmap_dir",
-                "/spkmap",
+                "--seg_dir",
+                "/seg",
                 "--save_dir",
                 "/save",
                 "--config_path",
@@ -112,8 +112,8 @@ class TestMainArgumentParsing:
                 str(log_prefix),
                 "--raw_dir",
                 "/raw",
-                "--spkmap_dir",
-                "/spkmap",
+                "--seg_dir",
+                "/seg",
                 "--save_dir",
                 "/save",
                 "--config_path",
@@ -158,7 +158,7 @@ class TestMainArgumentParsing:
         assert captured["num_workers"] == 3
         assert captured["task_name"] == "my_ds"
         assert captured["raw_dir"] == "/raw"
-        assert captured["spkmap_dir"] == "/spkmap"
+        assert captured["seg_dir"] == "/seg"
         assert captured["save_dir"] == "/save"
         assert str(captured["fail_log_path"]).endswith(".fail")
         assert captured["mail_config"] is None

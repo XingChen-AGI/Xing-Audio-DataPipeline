@@ -24,8 +24,8 @@ def _base_argv(tmp_path: Path) -> list[str]:
         str(tmp_path / "dnsmos" / "log"),
         "--raw_dir",
         "/raw",
-        "--spkmap_dir",
-        "/spkmap",
+        "--seg_dir",
+        "/seg",
         "--save_dir",
         "/save",
         "--config_path",
@@ -88,7 +88,7 @@ class TestMainArgumentParsing:
         assert proc_cfg.model_path == "/m/model.onnx"
         assert proc_cfg.sample_rate == 16000
         assert captured["raw_dir"] == "/raw"
-        assert captured["spkmap_dir"] == "/spkmap"
+        assert captured["seg_dir"] == "/seg"
         assert captured["save_dir"] == "/save"
         assert captured["task_name"] == "my_ds"
         assert captured["num_workers"] == 3

@@ -18,6 +18,8 @@ COLUMNS: tuple[str, ...] = (
     "speaker",
     "seg_start",
     "seg_end",
+    "start_raw",
+    "end_raw",
     "start_silence",
     "start_silence_sec",
     "end_silence",

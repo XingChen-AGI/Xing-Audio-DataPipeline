@@ -33,7 +33,6 @@ class SpeakerMappingPipelineRunner(RedisProcessTaskRunner):
         raw_dir: str,
         spkdiar_dir: str,
         spkmap_dir: str,
-        spkmap_tmp_dir: str,
         mail_config: dict[str, Any] | None = None,
         log_path: Path | None = None,
         log_level: str = "INFO",
@@ -49,7 +48,6 @@ class SpeakerMappingPipelineRunner(RedisProcessTaskRunner):
             raw_dir: 原始音频目录，用于路径替换。
             spkdiar_dir: 说话人分离结果目录，用于路径替换。
             spkmap_dir: 说话人映射结果目录，用于路径替换。
-            spkmap_tmp_dir: 说话人映射临时目录，用于路径替换。
             mail_config: 邮件告警配置。
         """
         super().__init__(
@@ -61,7 +59,6 @@ class SpeakerMappingPipelineRunner(RedisProcessTaskRunner):
         self.raw_dir = raw_dir
         self.spkdiar_dir = spkdiar_dir
         self.spkmap_dir = spkmap_dir
-        self.spkmap_tmp_dir = spkmap_tmp_dir
 
     def process_single_task(
         self,
@@ -89,17 +86,14 @@ class SpeakerMappingPipelineRunner(RedisProcessTaskRunner):
             wav_path = source_path
         spkdiar_dir = Path(self.spkdiar_dir)
         spkmap_dir = Path(self.spkmap_dir)
-        spkmap_tmp_dir = Path(self.spkmap_tmp_dir)
         rttm_path = (spkdiar_dir / rel_path).with_suffix(".jsonl")
         raw_rttm_path = (spkdiar_dir / rel_path).with_suffix(".jsonl.raw.jsonl")
-        save_path = (spkmap_dir / rel_path).with_suffix(".jsonl")
-        save_path_nomerge = (spkmap_tmp_dir / rel_path).with_suffix(".jsonl")
+        save_path_nomerge = (spkmap_dir / rel_path).with_suffix(".jsonl")
         save_path_raw_rttm = (spkmap_dir / rel_path).with_suffix(".raw.jsonl")
 
         task_json["wav_path"] = wav_path
-        task_json["rttm_path"] = rttm_path
-        task_json["raw_rttm_path"] = raw_rttm_path
-        task_json["save_path"] = save_path
+        task_json["rttm_path"] = rttm_path # 过滤后segments
+        task_json["raw_rttm_path"] = raw_rttm_path # 未过滤的segments
         task_json["save_path_nomerge"] = save_path_nomerge
         task_json["save_path_raw_rttm"] = save_path_raw_rttm
         success, info = self._processor.process(task_json)

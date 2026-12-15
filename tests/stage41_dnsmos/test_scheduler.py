@@ -29,7 +29,7 @@ def _make_runner(
         fail_log_path=tmp_path / "fail.log",
         processor_config=cfg,
         raw_dir=str(raw_dir) if raw_dir is not None else str(tmp_path),
-        spkmap_dir=str(tmp_path / "spkmap"),
+        seg_dir=str(tmp_path / "seg"),
         save_dir=str(tmp_path / "save"),
     )
     mock_proc = MagicMock()
@@ -81,7 +81,7 @@ class TestProcessSingleTaskPathAssembly:
         runner.process_single_task(task)
 
         assert task["save_path"] == str(tmp_path / "save" / "sub" / "deep.jsonl")
-        assert task["seg_path"] == str(tmp_path / "spkmap" / "sub" / "deep.jsonl")
+        assert task["seg_path"] == str(tmp_path / "seg" / "sub" / "deep.jsonl")
 
     def test_save_set_before_seg_order(self, tmp_path: Path):
         """dnsmos scheduler 先写 save_path 再写 seg_path（与 squim 不同，无 assert）。"""
@@ -110,7 +110,7 @@ class TestLazyProcessorInit:
             fail_log_path=tmp_path / "f.log",
             processor_config=cfg,
             raw_dir=str(tmp_path),
-            spkmap_dir=str(tmp_path / "spk"),
+            seg_dir=str(tmp_path / "spk"),
             save_dir=str(tmp_path / "sv"),
         )
 

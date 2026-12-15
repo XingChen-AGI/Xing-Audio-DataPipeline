@@ -2,7 +2,7 @@
 
 覆盖范围：
     - save_frame_probs / load_frame_probs（量化截断与还原）
-    - lang_to_model（语种→ASR 模型列表映射）
+    - lang_to_model（语种→ASR 模型列表映射，配置外置于 conf/lang_to_model.yaml）
     - get_audio_duration（ffprobe 调用边界，含 mock）
     - get_resampler（按 (sr_in, sr_out, device) 缓存复用）
     - resample_audio（采样率相同时直接返回）
@@ -19,7 +19,9 @@ import numpy as np
 import pytest
 import torch
 import torchaudio
+import yaml
 
+import pipelines.core.audio_tools as audio_tools
 from pipelines.core.audio_tools import (
     get_audio_duration,
     get_resampler,
@@ -128,6 +130,211 @@ class TestLangToModel:
         """粤语返回 dialectasr 在前，验证顺序稳定性。"""
         result = lang_to_model("zh yue")
         assert result[0] == "dialectasr"
+
+
+# ============================== lang_to_model 配置加载 ==============================
+
+
+@pytest.fixture()
+def lang_conf(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """临时 pipeline.yaml（含 lang_model 块）+ 指向它的模块路径 + 清空缓存。"""
+    conf: dict = {
+        "run": {"asr_engines": "canary,whisper"},
+        "lang_model": {
+            "mandarin_aliases": ["zh", "zh mandarin", "mandarin"],
+            "dialects": ["yue", "wu"],
+            "models": {
+                "mandarin": ["fireredasr2aed", "qwen3asr", "nvvasr"],
+                "dialect": ["dialectasr", "qwen3asr", "nvvasr"],
+                "en": ["canary_qwen2.5b", "whisper_large_v3", "nvvasr"],
+                "fallback": ["whisper_large_v3", "qwen3asr", "nvvasr"],
+            },
+        },
+    }
+    yield _install_conf(conf, tmp_path, monkeypatch)
+    audio_tools._reset_lang_model_cache()
+
+
+def _write_conf(conf: dict, tmp_path: Path, name: str = "pipeline.yaml") -> Path:
+    """将配置字典写入临时 YAML 文件并返回路径。"""
+    conf_path = tmp_path / name
+    conf_path.write_text(yaml.safe_dump(conf), encoding="utf-8")
+    return conf_path
+
+
+def _install_conf(conf: dict, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict:
+    """写配置文件、替换模块路径、清缓存。返回配置字典。"""
+    conf_path = _write_conf(conf, tmp_path)
+    monkeypatch.setattr(audio_tools, "_LANG_MODEL_CONF_PATH", conf_path)
+    audio_tools._reset_lang_model_cache()
+    return conf
+
+
+def _break_lang_model(lang_conf: dict, field: str, value: object) -> dict:
+    """深拷贝配置并替换 lang_model 下某字段为指定（非法）值。"""
+    import copy
+
+    broken = copy.deepcopy(lang_conf)
+    broken["lang_model"][field] = value
+    return broken
+
+
+class TestLangToModelConfig:
+    def test_repo_conf_is_valid(self):
+        """仓库自带的 conf/pipeline.yaml 的 lang_model 块应能通过加载校验。"""
+        audio_tools._reset_lang_model_cache()
+        try:
+            conf = audio_tools._get_lang_model_conf()
+            assert set(conf["models"]) == {"mandarin", "dialect", "en", "fallback"}
+            for model_list in conf["models"].values():
+                assert len(model_list) >= 1
+        finally:
+            audio_tools._reset_lang_model_cache()
+
+    @pytest.mark.parametrize("conf_name", ["pipeline.yaml", "pipeline.yaml.example"])
+    def test_repo_default_conf_matches_current_mapping(self, conf_name: str):
+        """pipeline.yaml 与 .example 的 lang_model 默认值应与当前映射行为一致。"""
+        import yaml as _yaml
+
+        conf_path = Path(__file__).resolve().parents[2] / "conf" / conf_name
+        data = _yaml.safe_load(conf_path.read_text(encoding="utf-8"))
+        lm = data["lang_model"]
+        assert lm["mandarin_aliases"] == ["zh", "zh mandarin", "mandarin"]
+        assert lm["models"]["en"] == ["canary_qwen2.5b", "whisper_large_v3", "nvvasr"]
+        assert lm["models"]["fallback"] == ["whisper_large_v3", "qwen3asr", "nvvasr"]
+
+    def test_missing_conf_file_raises(self, lang_conf, monkeypatch: pytest.MonkeyPatch):
+        """配置文件缺失 → fail-fast，报错信息含文件路径。"""
+        monkeypatch.setattr(
+            audio_tools, "_LANG_MODEL_CONF_PATH", Path("/nonexistent/pipeline.yaml")
+        )
+        audio_tools._reset_lang_model_cache()
+        with pytest.raises(RuntimeError, match="不存在"):
+            lang_to_model("en")
+        audio_tools._reset_lang_model_cache()
+
+    def test_missing_lang_model_block_raises(
+        self, lang_conf, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        """pipeline.yaml 缺少 lang_model 块 → fail-fast，报错指向 .example 参考。"""
+        broken = dict(lang_conf)
+        del broken["lang_model"]
+        _install_conf(broken, tmp_path, monkeypatch)
+        with pytest.raises(RuntimeError, match="缺少 lang_model 块"):
+            lang_to_model("en")
+
+    @pytest.mark.parametrize(
+        ("field", "value", "reason"),
+        [
+            ("mandarin_aliases", [], "mandarin_aliases 应为非空列表"),
+            ("mandarin_aliases", "zh", "mandarin_aliases 应为非空列表"),
+            ("dialects", [], "dialects 应为非空列表"),
+            ("models", "not-a-mapping", "models 应为 mapping 结构"),
+            # 空 models dict 类型合法，实际由 category 校验兜底，报错指向缺失类别
+            ("models", {}, "models.mandarin 应为非空列表"),
+        ],
+    )
+    def test_invalid_lang_model_field_raises(
+        self,
+        lang_conf,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        field: str,
+        value: object,
+        reason: str,
+    ):
+        """lang_model 字段缺失/为空/类型错误 → fail-fast，报错说明原因。"""
+        broken = _break_lang_model(lang_conf, field, value)
+        _install_conf(broken, tmp_path, monkeypatch)
+        with pytest.raises(RuntimeError, match=reason):
+            lang_to_model("zh")
+
+    def test_models_missing_category_raises(
+        self, lang_conf, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        """models 缺少某个语种类别 → fail-fast。"""
+        import copy
+
+        broken = copy.deepcopy(lang_conf)
+        del broken["lang_model"]["models"]["dialect"]
+        _install_conf(broken, tmp_path, monkeypatch)
+        with pytest.raises(RuntimeError, match="models.dialect"):
+            lang_to_model("en")
+
+    def test_empty_model_list_raises(
+        self, lang_conf, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        """某一类别的模型列表为空 → fail-fast。"""
+        broken = _break_lang_model(
+            lang_conf, "models", {**lang_conf["lang_model"]["models"], "en": []}
+        )
+        _install_conf(broken, tmp_path, monkeypatch)
+        with pytest.raises(RuntimeError, match="models.en"):
+            lang_to_model("en")
+
+    def test_non_string_model_raises(
+        self, lang_conf, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        """模型列表含非字符串元素 → fail-fast。"""
+        broken = _break_lang_model(
+            lang_conf,
+            "models",
+            {**lang_conf["lang_model"]["models"], "fallback": ["whisper_large_v3", 123]},
+        )
+        _install_conf(broken, tmp_path, monkeypatch)
+        with pytest.raises(RuntimeError, match="fallback.*非字符串"):
+            lang_to_model("fr")
+
+    def test_custom_conf_changes_result(
+        self, lang_conf, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        """修改配置应改变映射结果（证明映射确实来自配置文件）。"""
+        custom = _break_lang_model(
+            lang_conf, "models", {**lang_conf["lang_model"]["models"], "en": ["my_model"]}
+        )
+        custom["lang_model"]["mandarin_aliases"] = [
+            "zh",
+            "zh mandarin",
+            "mandarin",
+            "zh_custom",
+        ]
+        _install_conf(custom, tmp_path, monkeypatch)
+        assert lang_to_model("en") == ["my_model"]
+        assert lang_to_model("zh_custom") == lang_to_model("zh")  # 别名命中普通话组合
+
+    def test_env_override_changes_result(
+        self, lang_conf, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        """PIPELINE_LANG_MODEL__* 环境变量覆盖应生效（与其他配置项行为一致）。"""
+        _install_conf(lang_conf, tmp_path, monkeypatch)
+        monkeypatch.setenv("PIPELINE_LANG_MODEL__MODELS__EN", "[my_env_model]")
+        try:
+            # 环境变量值为字符串 "[my_env_model]"，覆盖后为字符串而非列表 → 类型校验应拒绝
+            # 此处验证覆盖机制生效：en 组合不再是默认的 canary_qwen2.5b
+            with pytest.raises(RuntimeError):
+                lang_to_model("en")
+        finally:
+            monkeypatch.delenv("PIPELINE_LANG_MODEL__MODELS__EN")
+
+    def test_result_is_copy_not_shared(self):
+        """返回列表应为副本，调用方修改不应污染缓存配置。"""
+        audio_tools._reset_lang_model_cache()
+        try:
+            r1 = lang_to_model("en")
+            r1.append("polluted")
+            assert "polluted" not in lang_to_model("en")
+        finally:
+            audio_tools._reset_lang_model_cache()
+
+    def test_load_fail_not_cached(self, lang_conf, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        """加载失败不写入缓存；修复配置后下一次调用（未手动清缓存）应成功。"""
+        broken = _break_lang_model(lang_conf, "mandarin_aliases", "not-a-list")
+        _install_conf(broken, tmp_path, monkeypatch)
+        with pytest.raises(RuntimeError):
+            lang_to_model("en")
+        # 失败未被缓存: 直接换回有效配置（不清缓存），下次调用成功
+        _install_conf(lang_conf, tmp_path, monkeypatch)
+        assert lang_to_model("en")[0] == "canary_qwen2.5b"
 
 
 # ============================== get_audio_duration ==============================

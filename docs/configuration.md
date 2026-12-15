@@ -164,6 +164,33 @@ run:
 
 Can be overridden by the CLI `--asr_engines` option. Engines not listed here are never imported into the queue and never executed by `run_pipeline.sh`.
 
+### lang_model: Language → ASR Model Mapping
+
+Loaded by `pipelines/core/audio_tools.py::lang_to_model()`, it decides which ASR models each segment uses (based on `fireredlid_res.lang`). Matching priority: `en` → Mandarin aliases → `zh` + dialect → fallback.
+
+```yaml
+lang_model:
+  mandarin_aliases:        # language tags treated as Mandarin; a hit selects models.mandarin
+    - zh
+    - zh mandarin
+    - mandarin
+  dialects:                # supported Chinese dialect codes (effective as "zh " prefix combos, matching FireRedLID output)
+    - yue
+    - wu
+    - min
+    - north
+    - xinan
+    - xiang
+    - bo
+  models:                  # ASR model list per language category (ordered; first entry is the primary model)
+    mandarin: [fireredasr2aed, qwen3asr, nvvasr]
+    dialect: [dialectasr, qwen3asr, nvvasr]
+    en: [canary_qwen2.5b, whisper_large_v3, nvvasr]
+    fallback: [whisper_large_v3, qwen3asr, nvvasr]
+```
+
+Model names must match the keys of `stage50_textsim::MODEL_NAME_TO_ASR_SUBDIR`. Restart worker processes to apply changes (cached in-process).
+
 ### stages: Concurrency Settings
 
 `stages` determines the conda environment and the parallel model for each stage. The values below are for reference only — **tune them to your hardware**:
@@ -233,7 +260,7 @@ Switching a backend only requires changing the corresponding `*.backend` field �
 |---|---|---|---|
 | `source_separation.backend` | `demucs` / `bytesep` | Demucs is 4-stem with slightly better quality; ByteSep is 2-stem and commercially usable | Demucs is non-commercial; ByteSep is commercial-friendly |
 | `speaker_embedding.backend` | `voxblink2` / `campplus` | VoxBlink2 offers higher accuracy; CAM++ is commercially usable | VoxBlink2 is non-commercial; CAM++ is commercial-friendly |
-| `forced_alignment.backend` | `mms_fa` / `bfa` | MMS-FA works out of the box; BFA supports more languages but is copyleft | MMS-FA is CC-BY-NC; BFA is GPLv3 + AGPL-3.0 |
+| `forced_alignment.backend` | `mms_fa` / `bfa` | MMS-FA works out of the box; BFA supports more languages but is copyleft and downloads extra weights (`bash scripts/download_pretrained_models.sh bfa`) | MMS-FA is CC-BY-NC; BFA is GPLv3 + AGPL-3.0 |
 
 > For license details, see [models.md · BFA Forced Alignment Notes](models.md#bfa-forced-alignment-notes).
 
@@ -269,7 +296,7 @@ moss_transcribe_diarize:
   model_name: MOSS-Transcribe-Diarize
   temperature: 0
   max_new_tokens: 65536
-  prompt: 请将音频转写为文本，每一段需以起始时间戳和说话人编号（[S01]、[S02]、[S03]…）开头，……（Chinese; full text in pipeline.yaml.example）
+  prompt: 请将音频转写为文本...  # Chinese prompt; full text in conf/pipeline.yaml.example
   vad_sample_rate: 16000
   silence_gap_sec_list: [5.0, 4.0, 3.0, 2.0, 1.0, 0.4, 0.3, 0.2, 0.15]
   silence_threshold: 0.5
@@ -460,6 +487,10 @@ bfa:
   preset: en-us       # 82 language presets, e.g. en-us / zh / ja / ko / fr / de
   duration_max: 30    # maximum segment length for BFA (seconds)
   batch_size: 8
+  model_dir: bfa      # BFA alignment weights directory (relative to pretrained_models.dir),
+                      # downloaded by download_pretrained_models.sh bfa; leave empty to let
+                      # BFA fetch them from the HF Hub on its own
+  g2p_model_dir: g2p_multilingual_byT5_small_100   # G2P model directory (relative to model_dir)
 ```
 
 ---

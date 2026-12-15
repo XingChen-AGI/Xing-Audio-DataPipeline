@@ -81,7 +81,6 @@ STAGES: dict[str, StageSpec] = {
             "raw_dir": "{raw_dir}",
             "spkdiar_dir": "{output_base}/stage20_spkdiar",
             "spkmap_dir": "{output_base}/stage21_spkmap",
-            "spkmap_tmp_dir": "{output_base}/stage21_spkmap_tmp",
         },
     ),
     "stage22_concat": StageSpec(
@@ -92,9 +91,8 @@ STAGES: dict[str, StageSpec] = {
         yaml_key="stage22_concat",
         extra_args={
             "raw_dir": "{raw_dir}",
-            "spkdiar_dir": "{output_base}/stage20_spkdiar",
+            "save_dir": "{output_base}/stage22_concat",
             "spkmap_dir": "{output_base}/stage21_spkmap",
-            "spkmap_tmp_dir": "{output_base}/stage21_spkmap_tmp",
         },
     ),
     "stage30_lid": StageSpec(
@@ -105,7 +103,7 @@ STAGES: dict[str, StageSpec] = {
         yaml_key="stage30_lid",
         extra_args={
             "raw_dir": "{raw_dir}",
-            "spkmap_dir": "{output_base}/stage21_spkmap",
+            "seg_dir": "{output_base}/stage22_concat",
             "save_dir": "{output_base}/stage30_lid",
         },
     ),
@@ -117,7 +115,7 @@ STAGES: dict[str, StageSpec] = {
         yaml_key="stage31_canary",
         extra_args={
             "raw_dir": "{raw_dir}",
-            "spkmap_dir": "{output_base}/stage30_lid",
+            "seg_dir": "{output_base}/stage30_lid",
             "save_dir": "{output_base}/stage31_asr/canary",
         },
         vllm_config_key="canary",
@@ -132,7 +130,7 @@ STAGES: dict[str, StageSpec] = {
         yaml_key="stage31_whisper",
         extra_args={
             "raw_dir": "{raw_dir}",
-            "spkmap_dir": "{output_base}/stage30_lid",
+            "seg_dir": "{output_base}/stage30_lid",
             "save_dir": "{output_base}/stage31_asr/whisper",
         },
         vllm_config_key="whisper",
@@ -146,7 +144,7 @@ STAGES: dict[str, StageSpec] = {
         yaml_key="stage31_frdasr",
         extra_args={
             "raw_dir": "{raw_dir}",
-            "spkmap_dir": "{output_base}/stage30_lid",
+            "seg_dir": "{output_base}/stage30_lid",
             "save_dir": "{output_base}/stage31_asr/frdasr",
         },
     ),
@@ -158,7 +156,7 @@ STAGES: dict[str, StageSpec] = {
         yaml_key="stage31_dialectasr",
         extra_args={
             "raw_dir": "{raw_dir}",
-            "spkmap_dir": "{output_base}/stage30_lid",
+            "seg_dir": "{output_base}/stage30_lid",
             "save_dir": "{output_base}/stage31_asr/dialectasr",
         },
     ),
@@ -170,7 +168,7 @@ STAGES: dict[str, StageSpec] = {
         yaml_key="stage31_qwen3asr",
         extra_args={
             "raw_dir": "{raw_dir}",
-            "spkmap_dir": "{output_base}/stage30_lid",
+            "seg_dir": "{output_base}/stage30_lid",
             "save_dir": "{output_base}/stage31_asr/qwen3asr",
         },
         vllm_config_key="qwen3asr",
@@ -184,7 +182,7 @@ STAGES: dict[str, StageSpec] = {
         yaml_key="stage31_nvvasr",
         extra_args={
             "raw_dir": "{raw_dir}",
-            "spkmap_dir": "{output_base}/stage30_lid",
+            "seg_dir": "{output_base}/stage30_lid",
             "save_dir": "{output_base}/stage31_asr/nvvasr",
         },
         vllm_config_key="nvvasr",
@@ -198,7 +196,7 @@ STAGES: dict[str, StageSpec] = {
         yaml_key="stage40_squim",
         extra_args={
             "raw_dir": "{raw_dir}",
-            "spkmap_dir": "{output_base}/stage21_spkmap",
+            "seg_dir": "{output_base}/stage22_concat",
             "save_dir": "{output_base}/stage40_squim",
         },
     ),
@@ -210,7 +208,7 @@ STAGES: dict[str, StageSpec] = {
         yaml_key="stage41_dnsmos",
         extra_args={
             "raw_dir": "{raw_dir}",
-            "spkmap_dir": "{output_base}/stage21_spkmap",
+            "seg_dir": "{output_base}/stage22_concat",
             "save_dir": "{output_base}/stage41_dnsmos",
         },
     ),
@@ -222,7 +220,7 @@ STAGES: dict[str, StageSpec] = {
         yaml_key="stage42_desnr",
         extra_args={
             "raw_dir": "{raw_dir}",
-            "seg_dir": "{output_base}/stage21_spkmap",
+            "seg_dir": "{output_base}/stage22_concat",
             "save_dir": "{output_base}/stage42_desnr",
         },
     ),
@@ -234,7 +232,7 @@ STAGES: dict[str, StageSpec] = {
         yaml_key="stage43_energy",
         extra_args={
             "raw_dir": "{raw_dir}",
-            "spkmap_dir": "{output_base}/stage21_spkmap",
+            "seg_dir": "{output_base}/stage22_concat",
             "save_dir": "{output_base}/stage43_energy",
         },
     ),
@@ -246,7 +244,7 @@ STAGES: dict[str, StageSpec] = {
         yaml_key="stage44_dfnsnr",
         extra_args={
             "raw_dir": "{raw_dir}",
-            "spkmap_dir": "{output_base}/stage21_spkmap",
+            "seg_dir": "{output_base}/stage22_concat",
             "save_dir": "{output_base}/stage44_dfnsnr",
         },
     ),
@@ -377,7 +375,7 @@ STATS: dict[str, StatSpec] = {
         output_name="concat.jsonl",
         yaml_key="stage22_concat",
         jsonl_path_mode="raw_replace",
-        jsonl_subdir="stage21_spkmap",  # concat 输出在 spkmap 目录
+        jsonl_subdir="stage22_concat",
     ),
     "lid": StatSpec(
         name="lid",

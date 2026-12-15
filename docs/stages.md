@@ -41,7 +41,7 @@
 | `stage11_resample_vad` | Resampling and VAD (optional) | CPU | `resample_vad` | `${output_base}/demucs/` |
 | `stage20_spkdiar` | Speaker diarization | CPU | `spkdiar` | `${output_base}/stage20_spkdiar/` |
 | `stage21_spkmap` | Global speaker label mapping | GPU | `spkmap` | `${output_base}/stage21_spkmap/` |
-| `stage22_concat` | Concatenation and leading/trailing silence adjustment | CPU | `concat` | `${output_base}/stage21_spkmap/` (in place) |
+| `stage22_concat` | Concatenation and leading/trailing silence adjustment | CPU | `concat` | `${output_base}/stage22_concat/` |
 | `stage30_lid` | Language identification | GPU | `lid` | `${output_base}/stage30_lid/` |
 | `stage31_asr/*` | Multi-engine ASR | Hybrid | `canary` / `whisper` / `frdasr` / `dialectasr` / `qwen3asr` / `nvvasr` | `${output_base}/stage31_asr/<engine>/` |
 | `stage40_squim` | SQUIM quality assessment | GPU | `squim` | `${output_base}/stage40_squim/` |
@@ -154,7 +154,7 @@ Selected via `source_separation.backend`:
 | `thresh_inner` | Intra-chunk merge threshold | 0.95 (voxblink2) / 0.90 (campplus) |
 | `thresh_inter` | Inter-chunk merge threshold | 0.60 (voxblink2) / 0.55 (campplus) |
 
-**Output**: `${output_base}/stage21_spkmap/`. stage22 updates this directory in place.
+**Output**: `${output_base}/stage21_spkmap/` (raw rttm backfill files, `<stem>.raw.jsonl`); unmerged skeleton documents go to `${output_base}/stage21_spkmap_tmp/` and are consumed by stage22.
 
 **Parallelism**: GPU mode; one process per GPU.
 
@@ -164,7 +164,7 @@ Selected via `source_separation.backend`:
 
 **VAD model**: Silero VAD, sharing configuration with stage11 / stage20.
 
-**Output**: Written to `${output_base}/stage21_spkmap/` (updated in place); unmerged intermediate results go to `${output_base}/stage21_spkmap_tmp/`.
+**Output**: `${output_base}/stage22_concat/` (the final segment documents consumed by stage30_lid and stage40-44); intermediate merge JSONs (`.jsonl.vad_split` / `.jsonl.first_merge` / `.jsonl.all_merge`) are written alongside, in the same directory. Input comes from `${output_base}/stage21_spkmap_tmp/`.
 
 **Key parameters**
 
@@ -208,7 +208,7 @@ Selected via `source_separation.backend`:
 | `frdasr` | FireRedASR2-AED | Local PyTorch | Not required | GPU |
 | `dialectasr` | Xing-Audio-DialectASR | Local PyTorch (end-to-end multi-dialect, with LID / punctuation / timestamps) | Not required | GPU |
 
-**Language → recommended model mapping** (`pipelines/core/audio_tools.py::lang_to_model()`):
+**Language → recommended model mapping** (the `lang_model` block in `pipeline.yaml`, loaded by `pipelines/core/audio_tools.py::lang_to_model()`):
 
 | Language | Recommended Models |
 |---|---|
@@ -292,7 +292,7 @@ Configured via `forced_alignment.backend`:
 | Backend | Model | License | Notes |
 |---|---|---|---|
 | `mms_fa` | torchaudio MMS FA (Wav2Vec2 CTC) | CC-BY-NC (non-commercial) | Default |
-| `bfa` | Bournemouth Forced Aligner (CUPE + Viterbi) | GPLv3 (commercial use allowed, copyleft) | Alternative |
+| `bfa` | Bournemouth Forced Aligner (CUPE + Viterbi) | GPLv3 (commercial use allowed, copyleft) | Alternative; weights via `bash scripts/download_pretrained_models.sh bfa` (also included in the no-argument full download) |
 
 **Output directory**: `${output_base}/stage51_ctc/` (reused by BFA).
 
@@ -318,14 +318,14 @@ Configured via `forced_alignment.backend`:
 
 | Source | Directory |
 |---|---|
-| stage22 (skeleton) | `stage21_spkmap/` |
+| stage22 (skeleton) | `stage22_concat/` |
 | stage30 | `stage30_lid/` |
 | stage31 engines | `stage31_asr/{canary,whisper,frdasr,dialectasr,qwen3asr,nvvasr}/` |
 | stage40 ~ 44 | `stage40_squim/`, `stage41_dnsmos/`, `stage42_desnr/`, `stage43_energy/`, `stage44_dfnsnr/` |
 | stage50 | `stage50_textsim/` |
 | stage52 (main structure) | `stage52_punc/` |
 
-**Merge strategy**: Uses `speaker / start / end` from `stage52_punc` as the skeleton, then matches other stage outputs by `cut_wav` and appends their fields.
+**Merge strategy**: Uses `speaker / start / end` from `stage52_punc` as the skeleton, then matches other stage outputs by `cut_wav` and appends their fields. `nvvasr_res` (paralinguistic annotation, excluded from text similarity and thus absent from the main-structure chain) is backfilled directly from `stage31_asr/nvvasr/` per `cut_wav`.
 
 **Output directory**: `${output_base}/stage60_merge/`.
 

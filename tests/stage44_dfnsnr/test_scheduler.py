@@ -29,7 +29,7 @@ def _make_runner(tmp_path: Path) -> DeepFilternetSNRPipelineRunner:
         fail_log_path=tmp_path / "fail.log",
         processor_config=cfg,
         raw_dir=str(tmp_path / "raw"),
-        spkmap_dir=str(tmp_path / "spkmap"),
+        seg_dir=str(tmp_path / "seg"),
         save_dir=str(tmp_path / "save"),
     )
     # 直接注入 mock，跳过懒加载路径里的真实 Processor 构造
@@ -59,14 +59,14 @@ class TestPathAssembly:
         runner.process_single_task(task)
         assert task["save_path"] == str(tmp_path / "save" / "sub" / "a.jsonl")
 
-    def test_seg_path_replaces_raw_dir_prefix_with_spkmap_dir(self, tmp_path: Path):
+    def test_seg_path_replaces_raw_dir_prefix_with_seg_dir(self, tmp_path: Path):
         runner = _make_runner(tmp_path)
         task: dict[str, Any] = {
             "raw_audio_path": str(tmp_path / "raw" / "sub" / "b.flac"),
             "source_audio_path": "/out/b.flac",
         }
         runner.process_single_task(task)
-        assert task["seg_path"] == str(tmp_path / "spkmap" / "sub" / "b.jsonl")
+        assert task["seg_path"] == str(tmp_path / "seg" / "sub" / "b.jsonl")
 
     def test_save_and_seg_share_same_relative_subpath(self, tmp_path: Path):
         runner = _make_runner(tmp_path)
@@ -81,7 +81,7 @@ class TestPathAssembly:
         assert Path(passed["save_path"]).relative_to(Path(runner.save_dir)) == rel.with_suffix(
             ".jsonl"
         )
-        assert Path(passed["seg_path"]).relative_to(Path(runner.spkmap_dir)) == rel.with_suffix(
+        assert Path(passed["seg_path"]).relative_to(Path(runner.seg_dir)) == rel.with_suffix(
             ".jsonl"
         )
 
@@ -146,7 +146,7 @@ class TestLazyProcessorInit:
             fail_log_path=tmp_path / "fail.log",
             processor_config=cfg,
             raw_dir=str(tmp_path / "raw"),
-            spkmap_dir=str(tmp_path / "spkmap"),
+            seg_dir=str(tmp_path / "seg"),
             save_dir=str(tmp_path / "save"),
         )
 

@@ -30,6 +30,8 @@ CREATE TABLE IF NOT EXISTS audio_segments (
     speaker STRING COMMENT '说话人 JSON 数组',
     seg_start DOUBLE COMMENT 'segment 开始时间',
     seg_end DOUBLE COMMENT 'segment 结束时间',
+    start_raw DOUBLE COMMENT '原始 segment 开始时间',
+    end_raw DOUBLE COMMENT '原始 segment 结束时间',
     start_silence BOOLEAN COMMENT '开始静音',
     start_silence_sec DOUBLE COMMENT '开始静音时长',
     end_silence BOOLEAN COMMENT '结束静音',
@@ -38,7 +40,7 @@ CREATE TABLE IF NOT EXISTS audio_segments (
     -- fireredlid 语种识别结果
     lid_lang VARCHAR(64) COMMENT '语种',
     lid_confidence DOUBLE COMMENT '语种置信度',
-    lid_dur_s DOUBLE COMMENT '识别时长',
+    lid_dur_s DOUBLE COMMENT '音频时长（秒）',
     lid_rtf VARCHAR(32) COMMENT 'RTF',
 
     silence_list STRING COMMENT '静音列表 JSON',
@@ -71,3 +73,15 @@ DISTRIBUTED BY HASH(source_wav) BUCKETS 10
 PROPERTIES (
     'replication_num' = '1'
 );
+
+-- ============================================================
+-- 已有表的升级脚本: 在 seg_end 之后新增 start_raw / end_raw 列。
+-- 新建表直接执行上方建表语句即可，无需运行本段。
+--
+-- ALTER TABLE 在 Doris 中为异步 schema change 操作，
+-- 执行后可通过 SHOW ALTER TABLE COLUMN 查看进度。
+-- ============================================================
+-- USE speech_data;
+-- ALTER TABLE audio_segments
+--     ADD COLUMN start_raw DOUBLE COMMENT '原始 segment 开始时间' AFTER seg_end,
+--     ADD COLUMN end_raw DOUBLE COMMENT '原始 segment 结束时间' AFTER start_raw;

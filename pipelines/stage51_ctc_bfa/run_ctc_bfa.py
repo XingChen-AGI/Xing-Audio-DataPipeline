@@ -48,7 +48,7 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    from pipelines.core.config import load_yaml_config
+    from pipelines.core.config import load_yaml_config, resolve_model_path
     from pipelines.core.log_utils import setup_logger
 
     config = load_yaml_config(args.config_path)
@@ -69,12 +69,19 @@ def main() -> None:
     logger.info("fail log path: %s", fail_log_path)
 
     bfa_config = config["bfa"]
+    model_dir = bfa_config.get("model_dir", "")
+    g2p_model_dir = bfa_config.get("g2p_model_dir", "")
+    if model_dir and g2p_model_dir:
+        # g2p_model_dir 相对路径按 bfa 模型根目录解析
+        g2p_model_dir = os.path.join(model_dir, g2p_model_dir)
     processor_config = BfaTokenTimestampProcessorConfig(
         preset=bfa_config.get("preset", "en-us"),
         duration_max=bfa_config.get("duration_max", 30.0),
         batch_size=bfa_config.get("batch_size", 8),
         device=device,
         field=args.field,
+        model_dir=resolve_model_path(model_dir, config) if model_dir else "",
+        g2p_model_dir=resolve_model_path(g2p_model_dir, config) if g2p_model_dir else "",
     )
 
     runner = BfaTokenTimestampPipelineRunner(

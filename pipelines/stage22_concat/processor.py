@@ -134,22 +134,22 @@ class SegmentConcatProcessor:
 
         Args:
             task_json: 任务字典，需包含 ``wav_path``、``save_path``、
-                ``save_path_nomerge``、``wav_path_16k``、``vad_path`` 字段。
+                ``read_spkmap_path``、``wav_path_16k``、``vad_path`` 字段。
 
         Returns:
             ``(success, msg)`` 元组，成功时 msg 为空字符串。
         """
         wav_path = Path(task_json["wav_path"])
         save_path = Path(task_json["save_path"])
-        save_path_nomerge = Path(task_json["save_path_nomerge"])
+        read_spkmap_path = Path(task_json["read_spkmap_path"])
         wav_path_16k = Path(task_json["wav_path_16k"])
         vad_path = Path(task_json["vad_path"])
 
-        if not save_path_nomerge.exists():
-            return False, f"rttm do not exist {save_path_nomerge}"
+        if not read_spkmap_path.exists():
+            return False, f"rttm do not exist {read_spkmap_path}"
 
         try:
-            with open(save_path_nomerge, encoding="utf-8") as in_file:
+            with open(read_spkmap_path, encoding="utf-8") as in_file:
                 data = json.load(in_file)
 
             # 1. 音频加载与重采样
@@ -163,6 +163,7 @@ class SegmentConcatProcessor:
             # 3. VAD 推理/加载并初步切分
             if not vad_path.exists():
                 self._get_model()
+            save_path.parent.mkdir(parents=True, exist_ok=True)
             segments_split, vad_res = vad_split(
                 self.config, self.vad, audio_target_sr, segments_global_id, vad_path, save_path
             )

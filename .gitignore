@@ -57,3 +57,5 @@ Xing-Audio-NVVASR/checkpoint-*/
 # 本地工具状态 (StarFactory 等)
 .starFactory/
 tests/assets/audio/output/
+scripts/vllm_servers/url_list_*/
+.conda/

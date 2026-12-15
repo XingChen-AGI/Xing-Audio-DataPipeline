@@ -242,8 +242,8 @@ class TestStage22ConcatScheduler:
             processor_config=cfg,
             raw_dir=str(raw_dir),
             spkdiar_dir="/diar",
-            spkmap_dir="/map_tmp",
-            spkmap_tmp_dir="/map",
+            save_dir="/map",
+            spkmap_tmp_dir="/map_tmp",
         )
         runner._processor = mock_proc  # type: ignore[assignment]
 

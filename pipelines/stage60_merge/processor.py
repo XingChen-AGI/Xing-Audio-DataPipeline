@@ -2,6 +2,8 @@
 
 读取 stage52_punc（主结构）以及其他 stage 的标注结果，
 以 cut_wav 为 key 对齐 segment，合并为每条音频一个 JSONL 文件。
+其中 NVV-ASR 副语言标注不参与文本相似度，未流入主结构链路，
+从 stage31_asr/nvvasr 输出单独补齐。
 不依赖 Redis / 进程调度，可独立实例化和测试。
 """
 
@@ -34,6 +36,9 @@ class MergeAnnotationsProcessorConfig:
         main_stage: 主结构来源的 stage 目录名（默认 stage52_punc）。
         sr_dur_stage: 采样率/时长来源的 stage 目录名，为空表示从 demucs
             sidecar JSONL 读取。
+        nvvasr_stage: NVV-ASR 副语言标注来源的 stage 目录名；nvvasr 不参与
+            文本相似度，其 ``nvvasr_res`` 不在主结构链路中，需由此目录
+            单独补齐；为空表示不合并。
     """
 
     raw_dir: str
@@ -41,13 +46,15 @@ class MergeAnnotationsProcessorConfig:
     stage_dirs: dict[str, str] = field(default_factory=dict)
     main_stage: str = "stage52_punc"
     sr_dur_stage: str = ""
+    nvvasr_stage: str = "stage31_asr/nvvasr"
 
 
 class MergeAnnotationsProcessor:
     """多标注文件合并处理器。
 
     从主结构 stage 的输出 JSONL 读取 segment 框架，依次对齐其他 stage
-    的结果（squim / dnsmos / snr / energy / desnr），合并输出。
+    的结果（squim / dnsmos / snr / energy / desnr），并从 stage31_asr/nvvasr
+    补齐 ``nvvasr_res`` 副语言标注（其不参与文本相似度，未流入主结构链路），合并输出。
     """
 
     ASR_KEEP_FIELDS: tuple[str, ...] = (
@@ -68,6 +75,23 @@ class MergeAnnotationsProcessor:
     # ------------------------------------------------------------------
     # 工具方法
     # ------------------------------------------------------------------
+
+    @classmethod
+    def _filter_asr_fields(cls, asr_res: dict[str, Any]) -> dict[str, Any]:
+        """按 ASR 白名单过滤结果块，仅保留非空字段。
+
+        Args:
+            asr_res: ASR 引擎的结果块字典。
+
+        Returns:
+            仅含白名单字段的字典。
+        """
+        merged_asr: dict[str, Any] = {}
+        for field_name in cls.ASR_KEEP_FIELDS:
+            field_value = asr_res.get(field_name)
+            if field_value is not None:
+                merged_asr[field_name] = field_value
+        return merged_asr
 
     @staticmethod
     def _load_json(path: Path) -> dict[str, Any] | None:
@@ -215,11 +239,19 @@ class MergeAnnotationsProcessor:
         for name, data in stage_data.items():
             stage_idx[name] = self._build_seg_index(data)
 
+        # 4. NVV-ASR 副语言标注（不参与文本相似度，未流入主结构链路，单独补齐）
+        nvvasr_idx: dict[str, dict[str, Any]] = {}
+        if config.nvvasr_stage:
+            nvvasr_data = self._load_json(
+                self._compute_path(raw_audio_path, config.nvvasr_stage)
+            )
+            nvvasr_idx = self._build_seg_index(nvvasr_data)
+
         # 构建 segment
         out_segments: list[dict[str, Any]] = []
         for seg in base_data.get("segments", []):
             cut_wav = seg.get("cut_wav")
-            out_seg = self._merge_segment(seg, cut_wav, stage_idx)
+            out_seg = self._merge_segment(seg, cut_wav, stage_idx, nvvasr_idx)
             out_segments.append(out_seg)
 
         # 构建顶层输出
@@ -242,6 +274,7 @@ class MergeAnnotationsProcessor:
         base_seg: dict[str, Any],
         cut_wav: str | None,
         stage_idx: dict[str, dict[str, dict[str, Any]]],
+        nvvasr_idx: dict[str, dict[str, Any]] | None = None,
     ) -> dict[str, Any]:
         """合并单个 segment 的所有标注。
 
@@ -249,6 +282,7 @@ class MergeAnnotationsProcessor:
             base_seg: 主结构中的 segment 字典。
             cut_wav: segment 的 cut_wav 标识。
             stage_idx: 各 stage 的 segment 索引。
+            nvvasr_idx: NVV-ASR 输出的 segment 索引（可为 ``None``）。
 
         Returns:
             合并后的 segment 字典。
@@ -259,6 +293,9 @@ class MergeAnnotationsProcessor:
         out_seg["speaker"] = base_seg.get("speaker")
         out_seg["start"] = base_seg.get("start")
         out_seg["end"] = base_seg.get("end")
+        out_seg["start_raw"] = base_seg.get("start_raw")
+        out_seg["end_raw"] = base_seg.get("end_raw")
+        out_seg["cut_wav"] = base_seg.get("cut_wav")
         out_seg["start_silence"] = base_seg.get("start_silence")
         out_seg["start_silence_sec"] = base_seg.get("start_silence_sec")
         out_seg["end_silence"] = base_seg.get("end_silence")
@@ -273,13 +310,19 @@ class MergeAnnotationsProcessor:
                 continue
             if not isinstance(val, dict):
                 continue
-            merged_asr: dict[str, Any] = {}
-            for field_name in self.ASR_KEEP_FIELDS:
-                field_value = val.get(field_name)
-                if field_value is not None:
-                    merged_asr[field_name] = field_value
+            merged_asr = self._filter_asr_fields(val)
             if merged_asr:
                 out_seg[key] = merged_asr
+
+        # NVV-ASR 副语言标注 — nvvasr 不参与文本相似度，主结构中缺失，
+        # 从 stage31_asr/nvvasr 按 cut_wav 补齐（同样按白名单收口）
+        if "nvvasr_res" not in out_seg and nvvasr_idx:
+            nvvasr_seg = nvvasr_idx.get(cut_wav)
+            nvvasr_res = nvvasr_seg.get("nvvasr_res") if nvvasr_seg else None
+            if isinstance(nvvasr_res, dict):
+                merged_nvvasr = self._filter_asr_fields(nvvasr_res)
+                if merged_nvvasr:
+                    out_seg["nvvasr_res"] = merged_nvvasr
 
         # 各质量评估 stage 的结果
         self._merge_quality_fields(out_seg, cut_wav, stage_idx)

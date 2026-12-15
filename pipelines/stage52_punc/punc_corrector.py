@@ -680,7 +680,7 @@ def correct_punctuation(
     speed_avg = SPEED_AVG_ZH if language == "zh" else SPEED_AVG_OTHER
 
     speed_valid = speed_range[0] <= speed <= speed_range[1]
-
+    speed_out = 1 / (speed + EPS) if speed > 0 else None
     # 5. gap 计算
     gaps = compute_gaps(ctc_words)
 
@@ -690,7 +690,7 @@ def correct_punctuation(
         info = {
             "duration": duration,
             "char_count": char_count,
-            "speed": speed,
+            "speed": speed_out,
             "language": language,
             "speed_valid": False,
             "gap_count": len(gaps),
@@ -723,7 +723,7 @@ def correct_punctuation(
     info = {
         "duration": duration,
         "char_count": char_count,
-        "speed": 1 / (speed + EPS),
+        "speed": speed_out,
         "language": language,
         "speed_valid": True,
         "gap_count": len(gaps),

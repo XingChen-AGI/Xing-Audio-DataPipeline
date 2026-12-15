@@ -71,6 +71,9 @@ Below is a sample output of `stage60_merge` after the full pipeline has run (one
       "speaker": ["1"],
       "start": 2.63,
       "end": 20.68,
+      "start_raw": 2.50,
+      "end_raw": 21.00,
+      "cut_wav": "my-dataset__podcast/ep001__00000",
       "start_silence": true,
       "start_silence_sec": 0.15,
       "end_silence": true,
@@ -96,6 +99,10 @@ Below is a sample output of `stage60_merge` after the full pipeline has run (one
         "norm_text": "你好世界",
         "punc_corrected_text": "你好，世界。",
         "speed": 4.48
+      },
+
+      "nvvasr_res": {
+        "text": "我想一下。[breath]我们明天再讨论吧。"
       },
 
       "text_sim_score": 0.95,
@@ -136,13 +143,13 @@ Maps local speaker labels to global ones; `speaker` numbering may change. Output
 
 ### stage22 — Concatenation and Leading/Trailing Silence Adjustment
 
-Updates documents in `stage21_spkmap/` in place, appending:
+Writes the final segment documents to `stage22_concat/`, appending:
 
 - `start_silence`, `end_silence`: whether the segment contains leading/trailing silence;
 - `start_silence_sec`, `end_silence_sec`: silence durations;
 - `silence_list`: list of silence timestamps within the segment.
 
-> Unmerged intermediate results are written to `stage21_spkmap_tmp/`; `stat concat` also reads from `stage21_spkmap/`.
+> stage22 consumes the unmerged skeleton documents from `stage21_spkmap_tmp/`; `stat concat` reads from `stage22_concat/`.
 
 ### stage30 — Language Identification
 
@@ -205,6 +212,9 @@ Writes `punc_corrected_text` and `speed` back into every engine's result block.
 
 > `stage60_merge` keeps only the four fields `text / norm_text / punc_corrected_text / speed` for each `*_res` block. The Doris Sink currently maps only `qwen3asr_res` and `fireredasr2aed_res` to dedicated columns.
 
+> [!NOTE]
+> `nvvasr` provides paralinguistic annotation (breath / laugh / cry / cough / throat clearing / sigh tags) and does not participate in text similarity, so its `nvvasr_res` never flows through the main-structure chain (`stage50_textsim` → `stage51` → `stage52`). `stage60_merge` therefore reads it directly from `stage31_asr/nvvasr/` and merges it back per `cut_wav`.
+
 ## Quality Metric Field Propagation
 
 ```text
@@ -235,13 +245,12 @@ probs = np.load(path).astype(np.float32) / 1000.0
 `stage60_merge` consolidates the outputs of all stages into one JSONL file per audio file:
 
 - **Skeleton**: built from `speaker / start / end` of `stage52_punc`;
+- **Segment identity fields**: `cut_wav / start_raw / end_raw` are retained (segment identifier and the original bounds before silence trimming);
 - **Alignment key**: fields from other stage outputs are matched by `cut_wav` and appended;
+- **NVV-ASR backfill**: `nvvasr_res` (paralinguistic annotation, not in the main-structure chain) is read from `stage31_asr/nvvasr/` and merged back per `cut_wav`;
 - **ASR whitelist**: only `text / norm_text / punc_corrected_text / speed` are retained;
 - **Quality field renaming**: applied according to [Quality Metric Field Propagation](#quality-metric-field-propagation);
 - **Top-level fields**: `version / source_wav / source_wav_path / raw_audio_path / raw_sample_rate / audio_duration`.
-
-> [!NOTE]
-> `cut_wav` is no longer retained in the merged output. The Doris table keeps a `cut_wav` column for backward compatibility with historical data, but it defaults to an empty string on ingestion.
 
 ## Doris Flattened Schema
 
@@ -252,7 +261,7 @@ probs = np.load(path).astype(np.float32) / 1000.0
 | Key | `source_wav`, `seg_index` | VARCHAR / INT |
 | File-level | `version`, `source_wav_path`, `raw_audio_path`, `raw_sample_rate`, `audio_duration` | VARCHAR / INT / DOUBLE |
 | Domain | `domain`, `domain_cn`, `subtopics`, `genre_ytb` | VARCHAR / STRING |
-| Segment | `speaker`, `seg_start`, `seg_end`, `start_silence`, `start_silence_sec`, `end_silence`, `end_silence_sec` | STRING / DOUBLE / BOOLEAN |
+| Segment | `speaker`, `seg_start`, `seg_end`, `start_raw`, `end_raw`, `start_silence`, `start_silence_sec`, `end_silence`, `end_silence_sec` | STRING / DOUBLE / BOOLEAN |
 | LID | `lid_lang`, `lid_confidence`, `lid_dur_s`, `lid_rtf` | VARCHAR / DOUBLE |
 | ASR | `qwen3_text`, `qwen3_norm_text`, `qwen3_punc_text`, `qwen3_speed` | STRING / DOUBLE |
 | ASR | `fire2aed_text`, `fire2aed_norm_text`, `fire2aed_punc_text`, `fire2aed_speed` | STRING / DOUBLE |
@@ -260,3 +269,6 @@ probs = np.load(path).astype(np.float32) / 1000.0
 | Other | `silence_list`, `cut_wav` | STRING |
 
 Array-typed fields (`subtopics`, `speaker`, `silence_list`) are stored as JSON strings in `STRING` columns. See [`sink_db/doris/schema.sql`](../sink_db/doris/schema.sql) for the full table definition.
+
+> [!NOTE]
+> Upgrading an existing table: `schema.sql` ships an `ALTER TABLE` snippet at the bottom that adds the `start_raw / end_raw` columns; freshly created tables need only the `CREATE TABLE` statement above it.
