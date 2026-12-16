@@ -462,16 +462,12 @@ bash scripts/run_pytest.sh tests/stage41_dnsmos
 
 ## 引用与致谢
 
-如果您在研究中使用本数据管线或数据集，请引用本技术报告，并按照各项资源的许可证要求进行致谢。
-
-技术报告正式发布信息确定后，将更新引用信息。
+如果您在研究中使用了本数据处理管线，请引用我们的 Xing-Audio 技术报告，并按照各自的许可协议对所使用的第三方资源进行署名和致谢。
 
 ```bibtex
-@misc{xingaudio2026datapipeline,
-  title  = {Xing-Audio-DataPipeline: A Distributed Cleaning and Annotation Pipeline for Large-Scale Multi-Speaker Speech Corpora},
-  author = {{Xing-Audio Team}},
-  year   = {2026},
-  url    = {https://github.com/XingChen-AGI/Xing-Audio-DataPipeline}
+@article{cao2026xingaudiotechnicalreport,
+      title = {Xing-Audio Technical Report}, 
+      url = {https://arxiv.org/abs/2612.14389}, 
 }
 ```
 
