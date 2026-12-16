@@ -462,16 +462,12 @@ Automated annotations are not a substitute for data validation. Speaker linking,
 
 ## Citation and acknowledgement
 
-If you use the pipeline or dataset in your research, please cite this report and acknowledge each resource as its license requires.
-
-The technical report citation will be updated when the final publication details are available.
+If you use this pipeline in your research, please cite our Xing-Audio Technical Report and acknowledge the third-party resources you use in accordance with their respective licenses.
 
 ```bibtex
-@misc{xingaudio2026datapipeline,
-  title  = {Xing-Audio-DataPipeline: A Distributed Cleaning and Annotation Pipeline for Large-Scale Multi-Speaker Speech Corpora},
-  author = {{Xing-Audio Team}},
-  year   = {2026},
-  url    = {https://github.com/XingChen-AGI/Xing-Audio-DataPipeline}
+@article{cao2026xingaudiotechnicalreport,
+      title = {Xing-Audio Technical Report}, 
+      url = {https://arxiv.org/abs/2612.14389}, 
 }
 ```
 
